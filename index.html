@@ -95,7 +95,7 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div class="bg-emerald-500 text-white px-4 py-3 flex items-center justify-between">
           <div>
-            <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-md font-medium">อนุมัติใช้งานแล้ว</span>
+            <span id="roleBadgeHeader" class="text-[11px] bg-white/20 px-2 py-0.5 rounded-md font-medium">พนักงาน</span>
             <h2 id="cardSiteName" class="text-sm font-bold mt-1 truncate">สถานที่ทำงานหลัก</h2>
           </div>
           <img id="homeAvatar" src="" alt="Profile" class="w-11 h-11 rounded-full object-cover border-2 border-white bg-emerald-600 hidden" />
@@ -160,13 +160,11 @@
 
     <!-- 2. หน้ายื่นเอกสาร / ลางาน (กดเมนู "ยื่นเอกสาร" เข้าหน้านี้โดยตรง) -->
     <section id="tabLeave" class="hidden flex-1 p-4 space-y-4">
-      <!-- สิทธิ์วันลาคงเหลือ -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
         <h3 class="text-sm font-bold text-slate-800 mb-2.5">สิทธิ์วันลาคงเหลือของคุณ</h3>
         <div id="leaveBalancesGrid" class="grid grid-cols-3 gap-2 text-center"></div>
       </div>
 
-      <!-- ฟอร์มยื่นเอกสาร / ขอเบิก / ลางาน -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
         <h2 class="text-base font-bold text-slate-900">ยื่นเอกสาร / ขอลา / ขอเบิกสลิป</h2>
         <form id="leaveForm" onsubmit="handleLeaveSubmit(event)" class="space-y-3">
@@ -213,33 +211,38 @@
         </form>
       </div>
 
-      <!-- ประวัติคำขอของฉัน (พร้อมปุ่มกดดูสลิปที่หลังบ้านอัปโหลดให้) -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
         <h3 class="text-sm font-bold text-slate-800 mb-2">รายการยื่นเอกสารล่าสุดของคุณ</h3>
         <ul id="leaveRequestsList" class="divide-y divide-slate-100 text-xs"></ul>
       </div>
     </section>
 
-    <!-- 3. หน้าหลังบ้าน Admin (อนุมัติคำขอ + อัปโหลดสลิปให้พนักงานรายคน) -->
+    <!-- 3. หน้าหลังบ้าน Admin (แสดงเฉพาะผู้ที่มีสิทธิ์อนุมัติตามระดับตำแหน่ง) -->
     <section id="tabAdmin" class="hidden flex-1 p-4 space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
         <div class="flex items-center justify-between mb-3">
           <div>
-            <h2 class="text-base font-bold text-slate-900">หลังบ้านจัดการเอกสาร & อัปโหลดสลิป</h2>
-            <p class="text-xs text-slate-500">แยกดูตามรายคน อัปโหลดสลิปแนบ และกดอนุมัติได้ทันที</p>
+            <span id="adminRoleTag" class="inline-block text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full mb-1">
+              สิทธิ์ผู้อนุมัติ
+            </span>
+            <h2 class="text-base font-bold text-slate-900">หลังบ้านอนุมัติเอกสาร & อัปโหลดสลิป</h2>
+            <p id="adminScopeDesc" class="text-xs text-slate-500">ตรวจสอบคำขอ อัปโหลดสลิป และกดอนุมัติ</p>
           </div>
           <button onclick="loadAdminPanel()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl font-semibold text-slate-700">
             รีเฟรช
           </button>
         </div>
 
-        <!-- ตัวเลือกโหมดแสดงผล: รายการรออนุมัติ / แยกรายคน -->
-        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold mb-3">
+        <!-- โหมดแสดงผลในหลังบ้าน -->
+        <div id="adminSubTabs" class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold mb-3">
           <button id="adminViewAllBtn" onclick="setAdminView('all')" class="py-1.5 rounded-lg bg-white text-sky-600 shadow-sm">
             รายการคำขอทั้งหมด
           </button>
           <button id="adminViewPersonBtn" onclick="setAdminView('person')" class="py-1.5 rounded-lg text-slate-600">
             แยกดูเป็นรายคน
+          </button>
+          <button id="adminViewRolesBtn" onclick="setAdminView('roles')" class="hidden py-1.5 rounded-lg text-slate-600">
+            ตั้งค่าสิทธิ์อนุมัติ
           </button>
         </div>
 
@@ -247,17 +250,17 @@
       </div>
     </section>
 
-    <!-- Bottom Navigation Bar -->
-    <nav id="bottomNav" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 grid grid-cols-3 py-2 px-2 shadow-lg">
+    <!-- Bottom Navigation Bar (ปรับจำนวนคอลัมน์อัตโนมัติตามสิทธิ์: 2 ปุ่มสำหรับพนักงาน / 3 ปุ่มสำหรับผู้อนุมัติ) -->
+    <nav id="bottomNav" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 grid grid-cols-2 py-2 px-2 shadow-lg">
       <button onclick="switchTab('attendance')" id="navAttendance" class="flex flex-col items-center justify-center py-1 text-sky-600 font-bold text-xs">
         <span>ลงเวลาเข้า-ออก</span>
       </button>
       <button onclick="switchTab('leave')" id="navLeave" class="flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs">
         <span>ยื่นเอกสาร / ลา</span>
       </button>
-      <button onclick="switchTab('admin')" id="navAdmin" class="flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs relative">
-        <span>หลังบ้าน / อัปสลิป</span>
-        <span id="adminBadge" class="hidden absolute top-0.5 right-4 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
+      <button onclick="switchTab('admin')" id="navAdmin" class="hidden flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs relative">
+        <span>หลังบ้าน / อนุมัติ</span>
+        <span id="adminBadge" class="hidden absolute top-0.5 right-3 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
       </button>
     </nav>
   </div>
@@ -275,6 +278,13 @@
       ANNUAL: "ลาพักร้อน",
       SLIP_REQ: "ขอสลิป/เอกสาร",
       EXPENSE: "เบิกค่าใช้จ่าย"
+    };
+
+    const ROLE_LABELS = {
+      staff: "พนักงานทั่วไป",
+      supervisor: "หัวหน้างาน (Supervisor)",
+      manager: "ผู้จัดการ (Manager - อนุมัติแทนได้)",
+      admin: "ผู้ดูแลระบบสูงสุด (Admin)"
     };
 
     function updateClock() {
@@ -298,7 +308,7 @@
         success: "bg-emerald-50 text-emerald-800 border-emerald-200",
         error: "bg-red-50 text-red-800 border-red-200"
       };
-      box.className = `mx-4 mt-4 p-3.5 rounded-2xl text-sm border shadow-sm ${styles[type] || styles.info}`;
+      box.className = `mx-4 mt-4 p-3.5 rounded-2xl text-sm border shadow-sm whitespace-pre-line ${styles[type] || styles.info}`;
       box.textContent = msg;
       box.classList.remove("hidden");
     }
@@ -312,9 +322,26 @@
       document.getElementById("loadingScreen").classList.toggle("hidden", !show);
     }
 
-    // สลับแท็บ: 'attendance' | 'leave' | 'admin'
+    // ส่งข้อความตอบกลับเข้าห้องแชท LINE ทันทีผ่าน liff.sendMessages (สำรองกรณีไม่ได้ใส่ Channel Access Token)
+    async function sendChatReplyFallback(chatText, alreadyPushedByServer) {
+      if (alreadyPushedByServer || !chatText) return;
+      try {
+        if (typeof liff !== "undefined" && liff.isInClient && liff.isInClient()) {
+          await liff.sendMessages([{ type: "text", text: chatText }]);
+        }
+      } catch (e) {
+        console.log("liff.sendMessages skipped:", e.message);
+      }
+    }
+
     function switchTab(tab) {
       hideAlert();
+      const canApprove = Boolean(cachedDashboardData && cachedDashboardData.canApprove);
+      if (tab === "admin" && !canApprove) {
+        showAlert("คุณไม่มีสิทธิ์เข้าถึงเมนูหลังบ้าน (เฉพาะหัวหน้างาน ผู้จัดการ หรือผู้ดูแลระบบ)", "error");
+        tab = "attendance";
+      }
+
       document.getElementById("tabAttendance").classList.toggle("hidden", tab !== "attendance");
       document.getElementById("tabLeave").classList.toggle("hidden", tab !== "leave");
       document.getElementById("tabAdmin").classList.toggle("hidden", tab !== "admin");
@@ -324,14 +351,15 @@
 
       document.getElementById("navAttendance").className = tab === "attendance" ? activeCls : inactiveCls;
       document.getElementById("navLeave").className = tab === "leave" ? activeCls : inactiveCls;
-      document.getElementById("navAdmin").className = tab === "admin" ? activeCls : inactiveCls;
+      if (canApprove) {
+        document.getElementById("navAdmin").className = tab === "admin" ? activeCls : inactiveCls;
+      }
 
-      if (tab === "admin") {
+      if (tab === "admin" && canApprove) {
         loadAdminPanel();
       }
     }
 
-    // ตรวจสอบพารามิเตอร์จาก URL / Rich Menu (?page=leave หรือ ?page=attendance หรือ ?page=admin)
     function getRequestedInitialTab() {
       const params = new URLSearchParams(window.location.search);
       const page = (params.get("page") || params.get("tab") || "").toLowerCase();
@@ -428,7 +456,6 @@
         document.getElementById("bottomNav").classList.remove("hidden");
         document.getElementById("btnRefresh").classList.remove("hidden");
 
-        // เปิดตรงเข้าหน้าที่กดมาจาก Rich Menu (ลงเวลา หรือ ยื่นเอกสาร)
         const targetTab = isFirstLoad ? getRequestedInitialTab() : "attendance";
         switchTab(targetTab);
       } catch (err) {
@@ -453,6 +480,7 @@
           display_name: liffProfile?.displayName || ""
         });
 
+        await sendChatReplyFallback(res.chatMessage, false);
         showAlert(res.message, "success");
         await loadDashboard(true);
       } catch (err) {
@@ -480,8 +508,11 @@
       const emp = data.employee || {};
       const shift = data.shift || {};
       const sites = data.sites || [];
+      const canApprove = Boolean(data.canApprove);
+      const roleKey = String(emp.role || "staff").toLowerCase();
 
       document.getElementById("headerGreeting").textContent = `สวัสดีครับ คุณ ${emp.full_name || liffProfile?.displayName || ""}`;
+      document.getElementById("roleBadgeHeader").textContent = ROLE_LABELS[roleKey] || roleKey;
       document.getElementById("empIdLabel").textContent = emp.emp_id || "-";
       document.getElementById("empNameLabel").textContent = emp.full_name || "-";
       document.getElementById("cardSiteName").textContent = sites.length
@@ -492,13 +523,25 @@
         document.getElementById("activeSheetBadge").textContent = data.activeMonthSheet;
       }
 
-      // แจ้งเตือนจำนวนคำขอรอดำเนินการบนเมนูหลังบ้าน
+      // แสดง/ซ่อนเมนูหลังบ้านตามสิทธิ์การอนุมัติ
+      const bottomNav = document.getElementById("bottomNav");
+      const navAdmin = document.getElementById("navAdmin");
       const badge = document.getElementById("adminBadge");
-      if (data.pendingCount > 0) {
-        badge.textContent = data.pendingCount;
-        badge.classList.remove("hidden");
+
+      if (canApprove) {
+        bottomNav.classList.remove("grid-cols-2");
+        bottomNav.classList.add("grid-cols-3");
+        navAdmin.classList.remove("hidden");
+        if (data.pendingCount > 0) {
+          badge.textContent = data.pendingCount;
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
       } else {
-        badge.classList.add("hidden");
+        bottomNav.classList.remove("grid-cols-3");
+        bottomNav.classList.add("grid-cols-2");
+        navAdmin.classList.add("hidden");
       }
 
       const todayLogs = data.todayLogs || [];
@@ -557,6 +600,8 @@
                 วันที่: ${String(r.start_date).replace(/^'/, "").substring(0, 10)} ถึง ${String(r.end_date).replace(/^'/, "").substring(0, 10)} (${r.total_days || 1} วัน)
               </div>
               <div class="text-[11px] text-slate-600">รายละเอียด: ${r.reason || "-"}</div>
+              ${r.approved_by ? `<div class="text-[11px] text-emerald-700">ผู้พิจารณา: ${r.approved_by}</div>` : ""}
+              ${r.reject_reason ? `<div class="text-[11px] text-rose-600">เหตุผลที่ไม่อนุมัติ: ${r.reject_reason}</div>` : ""}
               ${r.file_url
                 ? `<a href="${r.file_url}" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-200 mt-1">
                     เปิดดูสลิป / เอกสารแนบ &nearr;
@@ -618,7 +663,9 @@
           cachedDashboardData.recentLogs = [res.newLog, ...(cachedDashboardData.recentLogs || [])];
           renderDashboard(cachedDashboardData);
         }
-        showAlert(res.message, "success");
+
+        await sendChatReplyFallback(res.chatMessage, res.pushed);
+        showAlert(res.chatMessage || res.message, "success");
       } catch (err) {
         showAlert(err.message, "error");
       } finally {
@@ -673,7 +720,8 @@
         });
 
         document.getElementById("leaveForm").reset();
-        showAlert(res.message, "success");
+        await sendChatReplyFallback(res.chatMessage, res.pushed);
+        showAlert(res.chatMessage || res.message, "success");
         await loadDashboard(false);
         switchTab("leave");
       } catch (err) {
@@ -685,7 +733,7 @@
     }
 
     // ============================================================================
-    // หลังบ้าน Admin: โหลดคำขอ & อัปโหลดสลิปเมื่อมีการขอ
+    // หลังบ้าน Admin: โหลดตามสิทธิ์ + ตำแหน่งสูงอนุมัติแทนได้ + ตั้งค่าสิทธิ์
     // ============================================================================
     async function loadAdminPanel() {
       const container = document.getElementById("adminContentContainer");
@@ -693,6 +741,25 @@
       try {
         const data = await callApi({ action: "getAdminDashboard" });
         cachedAdminData = data;
+
+        const roleKey = String(data.viewerRole || "supervisor").toLowerCase();
+        document.getElementById("adminRoleTag").textContent = ROLE_LABELS[roleKey] || roleKey;
+        document.getElementById("adminScopeDesc").textContent = data.viewerLevel >= 3
+          ? "คุณมีสิทธิ์ระดับสูง: สามารถดูและอนุมัติแทนหัวหน้างานทุกแผนกได้"
+          : "แสดงรายการคำขอของพนักงานในความดูแลของคุณ";
+
+        const subTabs = document.getElementById("adminSubTabs");
+        const rolesBtn = document.getElementById("adminViewRolesBtn");
+        if (data.canManageRoles) {
+          subTabs.classList.remove("grid-cols-2");
+          subTabs.classList.add("grid-cols-3");
+          rolesBtn.classList.remove("hidden");
+        } else {
+          subTabs.classList.remove("grid-cols-3");
+          subTabs.classList.add("grid-cols-2");
+          rolesBtn.classList.add("hidden");
+        }
+
         renderAdminPanel();
       } catch (err) {
         container.innerHTML = `<div class="py-4 text-center text-red-500">${err.message}</div>`;
@@ -701,16 +768,21 @@
 
     function setAdminView(mode) {
       adminViewMode = mode;
-      document.getElementById("adminViewAllBtn").className = mode === "all"
-        ? "py-1.5 rounded-lg bg-white text-sky-600 shadow-sm"
-        : "py-1.5 rounded-lg text-slate-600";
-      document.getElementById("adminViewPersonBtn").className = mode === "person"
-        ? "py-1.5 rounded-lg bg-white text-sky-600 shadow-sm"
-        : "py-1.5 rounded-lg text-slate-600";
+      const active = "py-1.5 rounded-lg bg-white text-sky-600 shadow-sm";
+      const inactive = "py-1.5 rounded-lg text-slate-600";
+      document.getElementById("adminViewAllBtn").className = mode === "all" ? active : inactive;
+      document.getElementById("adminViewPersonBtn").className = mode === "person" ? active : inactive;
+      document.getElementById("adminViewRolesBtn").className = mode === "roles"
+        ? active
+        : (cachedAdminData && cachedAdminData.canManageRoles ? inactive : "hidden");
       renderAdminPanel();
     }
 
     function renderRequestCard(r) {
+      const delegateBadge = r.is_delegate
+        ? `<span class="inline-block text-[10px] font-semibold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-md">ผู้อนุมัติหลัก: ${r.approver_name} (คุณอนุมัติแทนได้)</span>`
+        : "";
+
       return `
         <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
           <div class="flex items-center justify-between">
@@ -720,6 +792,7 @@
             </div>
             ${translateReqStatus(r.status)}
           </div>
+          ${delegateBadge}
           <div class="text-slate-700 font-medium">
             ประเภท: <span class="text-sky-700">${TYPE_LABELS[r.leave_code] || r.leave_code}</span> · ${r.total_days || 1} วัน
           </div>
@@ -729,8 +802,9 @@
           <div class="text-[11px] text-slate-600 bg-white p-2 rounded-lg border border-slate-200/70">
             รายละเอียด: ${r.reason || "-"}
           </div>
+          ${r.approved_by ? `<div class="text-[11px] text-emerald-700 font-medium">บันทึกผู้พิจารณา: ${r.approved_by}</div>` : ""}
 
-          <!-- ส่วนอัปโหลดสลิป / เอกสารแนบจากหลังบ้าน -->
+          <!-- อัปโหลดสลิป / เอกสารแนบ -->
           <div class="pt-1 space-y-1.5">
             ${r.file_url
               ? `<a href="${r.file_url}" target="_blank" class="inline-block text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
@@ -749,7 +823,7 @@
           <!-- ปุ่มอนุมัติ / ไม่อนุมัติ -->
           <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-200/80">
             <button onclick="adminAction('${r.req_id}', 'approved')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg text-[11px]">
-              อนุมัติรายการ
+              ${r.is_delegate ? "อนุมัติแทน" : "อนุมัติรายการ"}
             </button>
             <button onclick="adminAction('${r.req_id}', 'rejected')" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 rounded-lg text-[11px]">
               ไม่อนุมัติ
@@ -767,34 +841,88 @@
         const list = cachedAdminData.requests || [];
         container.innerHTML = list.length
           ? list.map(r => renderRequestCard(r)).join("")
-          : `<div class="py-6 text-center text-slate-400">ยังไม่มีรายการคำขอเอกสาร</div>`;
+          : `<div class="py-6 text-center text-slate-400">ไม่มีรายการคำขอในสิทธิ์การดูแลของคุณ</div>`;
         return;
       }
 
-      // โหมดแยกดูเป็นรายคน
-      const people = cachedAdminData.byEmployee || [];
-      container.innerHTML = people.length
-        ? people.map(p => `
-            <div class="border border-slate-300 rounded-2xl p-3 bg-white space-y-2.5">
-              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                <div>
-                  <span class="font-bold text-sm text-slate-900">${p.full_name}</span>
-                  <span class="block text-[11px] text-slate-500">${p.emp_id} · แผนก: ${p.department}</span>
+      if (adminViewMode === "person") {
+        const people = cachedAdminData.byEmployee || [];
+        container.innerHTML = people.length
+          ? people.map(p => `
+              <div class="border border-slate-300 rounded-2xl p-3 bg-white space-y-2.5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <div>
+                    <span class="font-bold text-sm text-slate-900">${p.full_name}</span>
+                    <span class="block text-[11px] text-slate-500">${p.emp_id} · แผนก: ${p.department}</span>
+                  </div>
+                  <div class="text-right text-[11px]">
+                    <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">รอ ${p.pending_count}</span>
+                    <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold ml-1">อนุมัติ ${p.approved_count}</span>
+                  </div>
                 </div>
-                <div class="text-right text-[11px]">
-                  <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">รอ ${p.pending_count}</span>
-                  <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold ml-1">อนุมัติ ${p.approved_count}</span>
+                <div class="space-y-2">
+                  ${p.requests.length
+                    ? p.requests.map(r => renderRequestCard(r)).join("")
+                    : `<div class="text-slate-400 text-center py-2">ไม่มีประวัติคำขอ</div>`
+                  }
                 </div>
               </div>
-              <div class="space-y-2">
-                ${p.requests.length
-                  ? p.requests.map(r => renderRequestCard(r)).join("")
-                  : `<div class="text-slate-400 text-center py-2">ไม่มีประวัติคำขอ</div>`
-                }
-              </div>
+            `).join("")
+          : `<div class="py-6 text-center text-slate-400">ไม่พบรายชื่อพนักงาน</div>`;
+        return;
+      }
+
+      // โหมดตั้งค่าสิทธิ์อนุมัติ (สำหรับ Manager / Admin)
+      const emps = cachedAdminData.allEmployees || [];
+      container.innerHTML = emps.map(e => `
+        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="font-bold text-slate-900">${e.full_name}</span>
+              <span class="text-[11px] text-slate-500 ml-1">(${e.emp_id} · ${e.department})</span>
             </div>
-          `).join("")
-        : `<div class="py-6 text-center text-slate-400">ไม่พบรายชื่อพนักงาน</div>`;
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">ระดับตำแหน่ง</label>
+              <select id="roleSel_${e.emp_id}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]">
+                <option value="staff" ${e.role === "staff" ? "selected" : ""}>พนักงาน (staff)</option>
+                <option value="supervisor" ${e.role === "supervisor" ? "selected" : ""}>หัวหน้างาน (supervisor)</option>
+                <option value="manager" ${e.role === "manager" ? "selected" : ""}>ผู้จัดการ (manager)</option>
+                ${cachedAdminData.viewerLevel >= 4 ? `<option value="admin" ${e.role === "admin" ? "selected" : ""}>ผู้ดูแลระบบ (admin)</option>` : ""}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">รหัสหัวหน้าผู้อนุมัติ</label>
+              <input type="text" id="approverInp_${e.emp_id}" value="${e.approver_id || "EMP001"}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
+            </div>
+          </div>
+          <button onclick="saveEmployeeRole('${e.emp_id}')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-1.5 rounded-lg text-[11px]">
+            บันทึกสิทธิ์ของ ${e.emp_id}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    async function saveEmployeeRole(targetEmpId) {
+      hideAlert();
+      try {
+        const newRole = document.getElementById(`roleSel_${targetEmpId}`).value;
+        const newApproverId = document.getElementById(`approverInp_${targetEmpId}`).value.trim();
+        setLoading(true, "กำลังอัปเดตสิทธิ์...");
+        const res = await callApi({
+          action: "updateEmployeeRole",
+          target_emp_id: targetEmpId,
+          new_role: newRole,
+          new_approver_id: newApproverId
+        });
+        setLoading(false);
+        showAlert(res.message, "success");
+        await loadAdminPanel();
+      } catch (err) {
+        setLoading(false);
+        showAlert(err.message, "error");
+      }
     }
 
     async function adminAction(reqId, decision) {
@@ -829,7 +957,7 @@
         });
 
         setLoading(false);
-        showAlert(res.message, "success");
+        showAlert(res.chatMessage || res.message, "success");
         await loadAdminPanel();
       } catch (err) {
         setLoading(false);
