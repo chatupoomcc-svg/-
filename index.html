@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ระบบลงเวลางานผ่าน LINE</title>
+  <title>ระบบลงเวลาเข้า-ออกงาน</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
@@ -15,7 +15,6 @@
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 
-  <!-- ตั้งค่า LIFF ID และ URL ของ Google Apps Script Web App -->
   <script>
     const CONFIG = {
       LIFF_ID: "2013142563-nr5I5Z7b",
@@ -23,191 +22,254 @@
     };
   </script>
 
-  <div class="max-w-md mx-auto min-h-screen bg-white shadow-sm flex flex-col">
+  <div class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-sm flex flex-col relative pb-20">
 
-    <!-- Header -->
-    <header class="bg-emerald-600 text-white px-5 py-4 flex items-center justify-between">
-      <div>
-        <h1 class="text-lg font-bold leading-tight">ระบบลงเวลางาน</h1>
-        <p id="liveClock" class="text-xs text-emerald-100 mt-0.5">--:--:--</p>
+    <!-- Top Header -->
+    <header class="bg-gradient-to-r from-sky-600 to-blue-600 text-white px-5 pt-5 pb-6 rounded-b-3xl shadow-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs text-sky-100">ระบบลงเวลาและลางานออนไลน์</p>
+          <h1 id="headerGreeting" class="text-lg font-bold mt-0.5">ยินดีต้อนรับ</h1>
+        </div>
+        <button
+          id="btnRefresh"
+          onclick="loadDashboard()"
+          class="hidden text-xs bg-white/20 hover:bg-white/30 active:scale-95 transition px-3 py-1.5 rounded-xl backdrop-blur-sm"
+        >
+          อัปเดต
+        </button>
       </div>
-      <button
-        id="btnRefresh"
-        onclick="loadDashboard()"
-        class="text-xs bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition px-3 py-1.5 rounded-lg hidden"
-      >
-        รีเฟรช
-      </button>
+      <div class="mt-3 flex items-center justify-between text-xs text-sky-100 bg-white/10 px-3.5 py-2 rounded-xl">
+        <span>เวลาปัจจุบัน</span>
+        <span id="liveClock" class="font-mono font-semibold text-white">--:--:--</span>
+      </div>
     </header>
 
-    <!-- Global Alert Banner -->
-    <div id="alertBox" class="hidden mx-4 mt-4 p-3 rounded-xl text-sm border"></div>
+    <!-- Alert Banner -->
+    <div id="alertBox" class="hidden mx-4 mt-4 p-3.5 rounded-2xl text-sm border shadow-sm"></div>
 
-    <!-- Loading Overlay -->
+    <!-- Loading Screen -->
     <div id="loadingScreen" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-      <div class="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p id="loadingText" class="text-sm text-slate-600">กำลังเชื่อมต่อ LINE LIFF...</p>
+      <div class="w-10 h-10 border-4 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p id="loadingText" class="text-sm text-slate-600">กำลังเชื่อมต่อบัญชี LINE...</p>
     </div>
 
-    <!-- 1. หน้ายืนยันตัวตน (แสดงเมื่อยังไม่ผูก line_user_id กับ emp_id) -->
-    <section id="verifySection" class="hidden flex-1 p-5 space-y-4">
-      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-        <h2 class="font-bold text-amber-900 text-base">ยืนยันตัวตนผู้ใช้งานครั้งแรก</h2>
-        <p class="text-xs text-amber-800 mt-1 leading-relaxed">
-          กรุณากรอกรหัสพนักงานและรหัสยืนยัน 6 หลักที่ได้รับจากฝ่ายบุคคล (HR) เพื่อผูกบัญชี LINE ของคุณ
-        </p>
+    <!-- 1. หน้าลงทะเบียนครั้งแรก (สร้างข้อมูลพนักงานใหม่และบันทึกทันที) -->
+    <section id="registerSection" class="hidden flex-1 p-4 space-y-4">
+      <div class="bg-white border border-sky-100 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+          <img
+            id="regAvatar"
+            src=""
+            alt="LINE Profile"
+            class="w-14 h-14 rounded-full object-cover bg-slate-200 border-2 border-sky-500 hidden"
+          />
+          <div>
+            <span class="inline-block text-[11px] font-semibold bg-sky-100 text-sky-700 px-2.5 py-0.5 rounded-full">
+              เข้าใช้งานครั้งแรก
+            </span>
+            <h2 class="text-base font-bold text-slate-900 mt-1">สร้างโปรไฟล์พนักงาน</h2>
+            <p class="text-xs text-slate-500">ระบบจะบันทึกข้อมูลและผูกบัญชี LINE ให้อัตโนมัติ</p>
+          </div>
+        </div>
+
+        <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
+            <input
+              type="text"
+              id="regFullName"
+              required
+              placeholder="กรอกชื่อ-นามสกุลจริง"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">แผนก / ตำแหน่ง</label>
+            <input
+              type="text"
+              id="regDepartment"
+              placeholder="เช่น ฝ่ายปฏิบัติการ / ช่างเทคนิค"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
+            />
+          </div>
+
+          <div id="siteSelectWrapper" class="hidden">
+            <label class="block text-sm font-medium text-slate-700 mb-1">สถานที่ปฏิบัติงาน</label>
+            <select
+              id="regSiteSelect"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
+            ></select>
+          </div>
+
+          <button
+            type="submit"
+            id="btnRegisterSubmit"
+            class="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-slate-400 active:scale-[0.99] transition text-white font-bold py-3.5 rounded-xl shadow-sm"
+          >
+            บันทึกข้อมูลและเริ่มใช้งาน
+          </button>
+        </form>
       </div>
-
-      <form id="verifyForm" onsubmit="handleVerify(event)" class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">รหัสพนักงาน (emp_id)</label>
-          <input
-            type="text"
-            id="empIdInput"
-            required
-            placeholder="เช่น EMP002"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 uppercase"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">รหัสยืนยัน (verify_code)</label>
-          <input
-            type="text"
-            id="verifyCodeInput"
-            required
-            maxlength="6"
-            inputmode="numeric"
-            placeholder="รหัส 6 หลัก"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 tracking-widest"
-          />
-        </div>
-
-        <button
-          type="submit"
-          id="btnVerifySubmit"
-          class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 active:scale-[0.99] transition text-white font-semibold py-3 rounded-xl shadow-sm"
-        >
-          ยืนยันตัวตนและผูกบัญชี
-        </button>
-      </form>
     </section>
 
-    <!-- 2. หน้าหลัก (เมื่อผูกบัญชีเรียบร้อยแล้ว) -->
-    <main id="homeSection" class="hidden flex-1 p-4 space-y-4 pb-8">
+    <!-- 2. หน้าหลัก (Dashboard & ลงเวลา) -->
+    <main id="tabHome" class="hidden flex-1 p-4 space-y-4">
 
-      <!-- การ์ดข้อมูลพนักงาน -->
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-        <div class="flex items-center gap-3.5">
+      <!-- การ์ดสถานะ & กะงาน (สไตล์การ์ดอนุมัติ) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="bg-emerald-500 text-white px-4 py-3 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-md font-medium">อนุมัติใช้งานแล้ว</span>
+            <h2 id="cardSiteName" class="text-sm font-bold mt-1 truncate">สถานที่ทำงานหลัก</h2>
+          </div>
           <img
-            id="lineAvatar"
+            id="homeAvatar"
             src=""
             alt="Profile"
-            class="w-14 h-14 rounded-full object-cover bg-slate-200 border border-slate-300 hidden"
+            class="w-11 h-11 rounded-full object-cover border-2 border-white bg-emerald-600 hidden"
           />
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2">
-              <span id="empCodeBadge" class="text-xs font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-semibold">EMP---</span>
-              <span id="empRoleBadge" class="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md capitalize">staff</span>
+        </div>
+
+        <div class="p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2.5">
+            <span class="text-slate-500">พนักงาน</span>
+            <span class="font-bold text-slate-800">
+              <span id="empIdLabel" class="text-sky-600 font-mono mr-1">EMP---</span>
+              <span id="empNameLabel">-</span>
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500">กะการทำงาน</span>
+            <span class="font-semibold text-slate-800 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>
+              <span id="shiftLabel">กะปกติ 08:00-17:00</span>
+            </span>
+          </div>
+
+          <!-- เวลาเข้า - ออก วันนี้ -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3">
+              <div class="text-[11px] text-slate-500">เข้างานวันนี้ (IN)</div>
+              <div id="todayInTime" class="text-lg font-bold text-emerald-600 mt-0.5">--:--</div>
+              <div id="todayInNote" class="text-[11px] text-slate-400 truncate">ยังไม่ได้ลงเวลา</div>
             </div>
-            <h2 id="empFullName" class="text-base font-bold text-slate-900 truncate mt-1">-</h2>
-            <p id="empShiftInfo" class="text-xs text-slate-500 truncate">กะ: -</p>
-          </div>
-        </div>
 
-        <div class="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
-          <span class="text-slate-500">ไซต์ที่รับผิดชอบ:</span>
-          <span id="empSites" class="font-medium text-slate-700 text-right">-</span>
-        </div>
-      </div>
-
-      <!-- สถานะการลงเวลาวันนี้ -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-slate-800">สถานะวันนี้</span>
-          <span id="todayDateLabel" class="text-xs text-slate-500">-</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3">
-            <div class="text-xs text-emerald-700">เวลาเข้างาน (IN)</div>
-            <div id="todayInTime" class="text-base font-bold text-slate-900 mt-1">--:--</div>
-            <div id="todayInStatus" class="text-[11px] text-slate-500 mt-0.5">ยังไม่ได้ลงเวลา</div>
+            <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3">
+              <div class="text-[11px] text-slate-500">ออกงานวันนี้ (OUT)</div>
+              <div id="todayOutTime" class="text-lg font-bold text-blue-600 mt-0.5">--:--</div>
+              <div id="todayOutNote" class="text-[11px] text-slate-400 truncate">ยังไม่ได้ลงเวลา</div>
+            </div>
           </div>
 
-          <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3">
-            <div class="text-xs text-blue-700">เวลาออกงาน (OUT)</div>
-            <div id="todayOutTime" class="text-base font-bold text-slate-900 mt-1">--:--</div>
-            <div id="todayOutStatus" class="text-[11px] text-slate-500 mt-0.5">ยังไม่ได้ลงเวลา</div>
+          <!-- ปุ่มลงเวลาขนาดใหญ่ -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              id="btnCheckIn"
+              onclick="handleAttendance('IN')"
+              class="bg-sky-500 hover:bg-sky-600 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm"
+            >
+              ลงเวลาเข้างาน
+            </button>
+            <button
+              id="btnCheckOut"
+              onclick="handleAttendance('OUT')"
+              class="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm"
+            >
+              ลงเวลาออกงาน
+            </button>
           </div>
+
+          <p id="gpsStatusText" class="text-[11px] text-slate-400 text-center">
+            ตรวจสอบพิกัด GPS อัตโนมัติเมื่อกดลงเวลา
+          </p>
         </div>
-
-        <!-- ปุ่มลงเวลาเข้า / ออก -->
-        <div class="grid grid-cols-2 gap-3 pt-1">
-          <button
-            id="btnCheckIn"
-            onclick="handleAttendance('IN')"
-            class="bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm flex flex-col items-center justify-center"
-          >
-            <span>ลงเวลาเข้า</span>
-            <span class="text-[11px] font-normal opacity-90">ใช้พิกัด GPS</span>
-          </button>
-
-          <button
-            id="btnCheckOut"
-            onclick="handleAttendance('OUT')"
-            class="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm flex flex-col items-center justify-center"
-          >
-            <span>ลงเวลาออก</span>
-            <span class="text-[11px] font-normal opacity-90">ใช้พิกัด GPS</span>
-          </button>
-        </div>
-
-        <p id="gpsStatusText" class="text-[11px] text-slate-400 text-center">
-          ระบบจะขอสิทธิ์เข้าถึงตำแหน่งที่ตั้ง (GPS) เฉพาะตอนกดปุ่มลงเวลา
-        </p>
       </div>
 
       <!-- ยอดวันลาคงเหลือ -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4">
-        <h3 class="text-sm font-semibold text-slate-800 mb-3">ยอดวันลาคงเหลือ</h3>
-        <div id="leaveBalancesList" class="grid grid-cols-3 gap-2.5 text-center">
-          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-            <div class="text-xs text-slate-500">ลาป่วย</div>
-            <div class="text-base font-bold text-slate-800 mt-0.5">-</div>
-          </div>
-          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-            <div class="text-xs text-slate-500">ลากิจ</div>
-            <div class="text-base font-bold text-slate-800 mt-0.5">-</div>
-          </div>
-          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-            <div class="text-xs text-slate-500">ลาพักร้อน</div>
-            <div class="text-base font-bold text-slate-800 mt-0.5">-</div>
-          </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-slate-800">สิทธิ์วันลาคงเหลือ</h3>
+          <button onclick="switchTab('leave')" class="text-xs text-sky-600 font-semibold">+ ยื่นใบลา</button>
         </div>
+        <div id="leaveBalancesGrid" class="grid grid-cols-3 gap-2 text-center"></div>
       </div>
 
-      <!-- ประวัติการลงเวลาล่าสุด -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4">
-        <h3 class="text-sm font-semibold text-slate-800 mb-2.5">ประวัติลงเวลาล่าสุด</h3>
-        <ul id="recentLogsList" class="divide-y divide-slate-100 text-xs">
-          <li class="py-3 text-slate-400 text-center">กำลังโหลดข้อมูล...</li>
-        </ul>
+      <!-- ประวัติลงเวลาล่าสุด -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <h3 class="text-sm font-bold text-slate-800 mb-2">ประวัติลงเวลาล่าสุด</h3>
+        <ul id="recentLogsList" class="divide-y divide-slate-100 text-xs"></ul>
       </div>
-
     </main>
+
+    <!-- 3. หน้ายื่นเอกสาร / ลางาน -->
+    <section id="tabLeave" class="hidden flex-1 p-4 space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
+        <h2 class="text-base font-bold text-slate-900">ยื่นเอกสารขอลา</h2>
+        <form id="leaveForm" onsubmit="handleLeaveSubmit(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">ประเภทการลา</label>
+            <select id="leaveCodeInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="SICK">ลาป่วย (Sick Leave)</option>
+              <option value="PERSONAL">ลากิจ (Personal Leave)</option>
+              <option value="ANNUAL">ลาพักร้อน (Annual Leave)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">ตั้งแต่วันที่</label>
+              <input type="date" id="leaveStartInput" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">ถึงวันที่</label>
+              <input type="date" id="leaveEndInput" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">จำนวนวันลา</label>
+            <input type="number" id="leaveDaysInput" step="0.5" min="0.5" value="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">เหตุผลการลา</label>
+            <textarea id="leaveReasonInput" rows="2" required placeholder="ระบุรายละเอียด..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+          </div>
+
+          <button type="submit" id="btnLeaveSubmit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+            ส่งคำขออนุมัติลา
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <h3 class="text-sm font-bold text-slate-800 mb-2">รายการยื่นลาล่าสุด</h3>
+        <ul id="leaveRequestsList" class="divide-y divide-slate-100 text-xs"></ul>
+      </div>
+    </section>
+
+    <!-- Bottom Navigation Bar -->
+    <nav id="bottomNav" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 grid grid-cols-2 py-2 px-4 shadow-lg">
+      <button onclick="switchTab('home')" id="navHome" class="flex flex-col items-center justify-center py-1 text-sky-600 font-bold text-xs">
+        <span>ลงเวลาเข้า-ออก</span>
+      </button>
+      <button onclick="switchTab('leave')" id="navLeave" class="flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs">
+        <span>ยื่นเอกสาร / ลางาน</span>
+      </button>
+    </nav>
+
   </div>
 
   <script>
     let liffProfile = null;
-    let liffIdToken = "";
-    let currentEmployee = null;
+    let currentData = null;
 
-    // นาฬิกาเรียลไทม์
     function updateClock() {
       const now = new Date();
       document.getElementById("liveClock").textContent = now.toLocaleString("th-TH", {
-        weekday: "short",
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -219,16 +281,15 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    function showAlert(message, type = "info") {
+    function showAlert(msg, type = "info") {
       const box = document.getElementById("alertBox");
       const styles = {
-        info: "bg-blue-50 text-blue-800 border-blue-200",
+        info: "bg-sky-50 text-sky-800 border-sky-200",
         success: "bg-emerald-50 text-emerald-800 border-emerald-200",
-        error: "bg-red-50 text-red-800 border-red-200",
-        warning: "bg-amber-50 text-amber-800 border-amber-200"
+        error: "bg-red-50 text-red-800 border-red-200"
       };
-      box.className = `mx-4 mt-4 p-3 rounded-xl text-sm border ${styles[type] || styles.info}`;
-      box.textContent = message;
+      box.className = `mx-4 mt-4 p-3.5 rounded-2xl text-sm border shadow-sm ${styles[type] || styles.info}`;
+      box.textContent = msg;
       box.classList.remove("hidden");
     }
 
@@ -236,17 +297,39 @@
       document.getElementById("alertBox").classList.add("hidden");
     }
 
-    function setLoading(show, text = "กำลังดำเนินการ...") {
+    function setLoading(show, text = "กำลังโหลด...") {
       document.getElementById("loadingText").textContent = text;
       document.getElementById("loadingScreen").classList.toggle("hidden", !show);
     }
 
-    function setAttendanceButtonsDisabled(disabled) {
-      document.getElementById("btnCheckIn").disabled = disabled;
-      document.getElementById("btnCheckOut").disabled = disabled;
+    function switchTab(tab) {
+      hideAlert();
+      const isHome = tab === "home";
+      document.getElementById("tabHome").classList.toggle("hidden", !isHome);
+      document.getElementById("tabLeave").classList.toggle("hidden", isHome);
+
+      document.getElementById("navHome").className = isHome
+        ? "flex flex-col items-center justify-center py-1 text-sky-600 font-bold text-xs"
+        : "flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs";
+      document.getElementById("navLeave").className = !isHome
+        ? "flex flex-col items-center justify-center py-1 text-sky-600 font-bold text-xs"
+        : "flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs";
     }
 
-    // เริ่มต้น LIFF
+    async function callApi(payload) {
+      const res = await fetch(CONFIG.API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          ...payload,
+          lineUserId: liffProfile?.userId || ""
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.message || "เกิดข้อผิดพลาดจากระบบ");
+      return data;
+    }
+
     async function initLiff() {
       try {
         setLoading(true, "กำลังเชื่อมต่อ LINE LIFF...");
@@ -257,13 +340,17 @@
           return;
         }
 
-        liffIdToken = liff.getIDToken() || "";
         liffProfile = await liff.getProfile();
-
+        if (liffProfile.displayName) {
+          document.getElementById("headerGreeting").textContent = `สวัสดีครับ คุณ ${liffProfile.displayName}`;
+          document.getElementById("regFullName").value = liffProfile.displayName;
+        }
         if (liffProfile.pictureUrl) {
-          const avatarEl = document.getElementById("lineAvatar");
-          avatarEl.src = liffProfile.pictureUrl;
-          avatarEl.classList.remove("hidden");
+          ["regAvatar", "homeAvatar"].forEach(id => {
+            const el = document.getElementById(id);
+            el.src = liffProfile.pictureUrl;
+            el.classList.remove("hidden");
+          });
         }
 
         await loadDashboard();
@@ -273,230 +360,225 @@
       }
     }
 
-    // เรียก API ของ Google Apps Script
-    async function callApi(payload) {
-      const res = await fetch(CONFIG.API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          ...payload,
-          idToken: liffIdToken,
-          lineUserId: liffProfile?.userId || ""
-        })
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        throw new Error(data.message || "เกิดข้อผิดพลาดจากระบบหลังบ้าน");
-      }
-      return data;
-    }
-
-    // โหลดข้อมูลหน้าหลักหรือส่งไปหน้ายืนยันตัวตน
     async function loadDashboard() {
       hideAlert();
-      setLoading(true, "กำลังตรวจสอบข้อมูลพนักงาน...");
-      document.getElementById("homeSection").classList.add("hidden");
-      document.getElementById("verifySection").classList.add("hidden");
+      setLoading(true, "กำลังตรวจสอบข้อมูลผู้ใช้งาน...");
+      document.getElementById("registerSection").classList.add("hidden");
+      document.getElementById("tabHome").classList.add("hidden");
+      document.getElementById("tabLeave").classList.add("hidden");
+      document.getElementById("bottomNav").classList.add("hidden");
       document.getElementById("btnRefresh").classList.add("hidden");
 
       try {
         const data = await callApi({ action: "getMe" });
+        currentData = data;
 
+        // ถ้าเข้าครั้งแรก ยังไม่มีข้อมูล -> แสดงหน้าสร้างโปรไฟล์ใหม่
         if (!data.linked) {
+          const sites = data.availableSites || [];
+          if (sites.length > 0) {
+            const sel = document.getElementById("regSiteSelect");
+            sel.innerHTML = sites.map(s => `<option value="${s.site_id}">${s.site_name}</option>`).join("");
+            document.getElementById("siteSelectWrapper").classList.remove("hidden");
+          }
           setLoading(false);
-          document.getElementById("verifySection").classList.remove("hidden");
+          document.getElementById("registerSection").classList.remove("hidden");
           return;
         }
 
-        currentEmployee = data.employee;
-        renderEmployee(data.employee, data.sites || [], data.shift || null);
-        renderTodayStatus(data.todayLogs || []);
-        renderLeaveBalances(data.leaveBalances || []);
-        renderRecentLogs(data.recentLogs || []);
-
+        renderDashboard(data);
         setLoading(false);
-        document.getElementById("homeSection").classList.remove("hidden");
+        document.getElementById("bottomNav").classList.remove("hidden");
         document.getElementById("btnRefresh").classList.remove("hidden");
+        switchTab("home");
       } catch (err) {
         setLoading(false);
         showAlert(err.message, "error");
       }
     }
 
-    // ยืนยันตัวตนผูกบัญชี LINE
-    async function handleVerify(event) {
+    async function handleRegister(event) {
       event.preventDefault();
       hideAlert();
-
-      const empId = document.getElementById("empIdInput").value.trim().toUpperCase();
-      const verifyCode = document.getElementById("verifyCodeInput").value.trim();
-      const btn = document.getElementById("btnVerifySubmit");
-
+      const btn = document.getElementById("btnRegisterSubmit");
       btn.disabled = true;
-      btn.textContent = "กำลังตรวจสอบ...";
+      btn.textContent = "กำลังบันทึกข้อมูล...";
 
       try {
-        await callApi({
-          action: "verifyEmployee",
-          emp_id: empId,
-          verify_code: verifyCode,
+        const fullName = document.getElementById("regFullName").value.trim();
+        const department = document.getElementById("regDepartment").value.trim();
+        const siteSelect = document.getElementById("regSiteSelect");
+        const siteId = siteSelect && siteSelect.value ? siteSelect.value : "SITE01";
+
+        const res = await callApi({
+          action: "registerEmployee",
+          full_name: fullName,
+          department: department,
+          site_id: siteId,
           display_name: liffProfile?.displayName || ""
         });
-        showAlert("ผูกบัญชีสำเร็จ! กำลังเข้าสู่หน้าหลัก...", "success");
+
+        showAlert(res.message, "success");
         await loadDashboard();
       } catch (err) {
         showAlert(err.message, "error");
         btn.disabled = false;
-        btn.textContent = "ยืนยันตัวตนและผูกบัญชี";
+        btn.textContent = "บันทึกข้อมูลและเริ่มใช้งาน";
       }
     }
 
-    function renderEmployee(emp, sites, shift) {
-      document.getElementById("empCodeBadge").textContent = emp.emp_id || "-";
-      document.getElementById("empRoleBadge").textContent = emp.role || "staff";
-      document.getElementById("empFullName").textContent = emp.full_name || liffProfile?.displayName || "-";
-      document.getElementById("empShiftInfo").textContent = shift
-        ? `กะ: ${shift.shift_name} (${shift.start_time} - ${shift.end_time})`
-        : `รหัสกะ: ${emp.shift_id || "-"}`;
+    function renderDashboard(data) {
+      const emp = data.employee || {};
+      const shift = data.shift || {};
+      const sites = data.sites || [];
 
-      const siteNames = sites.length
-        ? sites.map(s => `${s.site_name} (${s.radius_m}m)`).join(", ")
-        : (emp.site_ids || "-");
-      document.getElementById("empSites").textContent = siteNames;
-    }
+      document.getElementById("headerGreeting").textContent = `สวัสดีครับ คุณ ${emp.full_name || liffProfile?.displayName || ""}`;
+      document.getElementById("empIdLabel").textContent = emp.emp_id || "-";
+      document.getElementById("empNameLabel").textContent = emp.full_name || "-";
+      document.getElementById("cardSiteName").textContent = sites.length
+        ? sites.map(s => s.site_name).join(", ")
+        : (emp.site_ids || "สถานที่ทำงานหลัก");
+      document.getElementById("shiftLabel").textContent = `${shift.shift_name || "กะปกติ"} ${shift.start_time || "08:00"}-${shift.end_time || "17:00"}`;
 
-    function renderTodayStatus(todayLogs) {
-      const todayStr = new Date().toLocaleDateString("th-TH", {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-      });
-      document.getElementById("todayDateLabel").textContent = todayStr;
-
+      // เวลาเข้า-ออกวันนี้
+      const todayLogs = data.todayLogs || [];
       const inLog = todayLogs.find(x => x.action_type === "IN");
       const outLog = todayLogs.find(x => x.action_type === "OUT");
 
-      document.getElementById("todayInTime").textContent = inLog ? formatTimeOnly(inLog.timestamp) : "--:--";
-      document.getElementById("todayInStatus").textContent = inLog
-        ? `${inLog.site_id} · ${inLog.time_status}`
-        : "ยังไม่ได้ลงเวลา";
+      document.getElementById("todayInTime").textContent = inLog ? formatTime(inLog.timestamp) : "--:--";
+      document.getElementById("todayInNote").textContent = inLog ? `${inLog.time_status}` : "ยังไม่ได้ลงเวลา";
 
-      document.getElementById("todayOutTime").textContent = outLog ? formatTimeOnly(outLog.timestamp) : "--:--";
-      document.getElementById("todayOutStatus").textContent = outLog
-        ? `${outLog.site_id} · ${outLog.time_status}`
-        : "ยังไม่ได้ลงเวลา";
-    }
+      document.getElementById("todayOutTime").textContent = outLog ? formatTime(outLog.timestamp) : "--:--";
+      document.getElementById("todayOutNote").textContent = outLog ? `${outLog.time_status}` : "ยังไม่ได้ลงเวลา";
 
-    function renderLeaveBalances(balances) {
-      const container = document.getElementById("leaveBalancesList");
-      if (!balances.length) {
-        container.innerHTML = `<div class="col-span-3 text-xs text-slate-400 py-2">ไม่พบข้อมูลยอดวันลา</div>`;
-        return;
-      }
+      // ยอดวันลา
+      const nameMap = { SICK: "ลาป่วย", PERSONAL: "ลากิจ", ANNUAL: "ลาพักร้อน" };
+      const balances = data.leaveBalances || [];
+      document.getElementById("leaveBalancesGrid").innerHTML = balances.length
+        ? balances.map(b => `
+            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+              <div class="text-[11px] text-slate-500">${nameMap[b.leave_code] || b.leave_code}</div>
+              <div class="text-base font-bold text-sky-600 mt-0.5">${b.remaining_days} <span class="text-[10px] font-normal text-slate-400">วัน</span></div>
+            </div>
+          `).join("")
+        : `<div class="col-span-3 text-xs text-slate-400 py-2">ไม่มีข้อมูลวันลา</div>`;
 
-      const nameMap = {
-        SICK: "ลาป่วย",
-        PERSONAL: "ลากิจ",
-        ANNUAL: "ลาพักร้อน"
-      };
+      // ประวัติลงเวลา
+      const logs = data.recentLogs || [];
+      document.getElementById("recentLogsList").innerHTML = logs.length
+        ? logs.slice(0, 6).map(item => {
+            const isIn = item.action_type === "IN";
+            return `
+              <li class="py-2.5 flex items-center justify-between">
+                <div>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${isIn ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}">
+                    ${isIn ? "เข้างาน" : "ออกงาน"}
+                  </span>
+                  <span class="ml-1.5 text-slate-700 font-medium">${String(item.date).substring(0, 10)}</span>
+                </div>
+                <div class="text-right">
+                  <span class="font-bold text-slate-800">${formatTime(item.timestamp)}</span>
+                  <span class="block text-[10px] text-slate-400">${item.time_status || ""}</span>
+                </div>
+              </li>
+            `;
+          }).join("")
+        : `<li class="py-3 text-center text-slate-400">ยังไม่มีประวัติการลงเวลา</li>`;
 
-      container.innerHTML = balances.map(b => `
-        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-          <div class="text-xs text-slate-600 font-medium">${nameMap[b.leave_code] || b.leave_code}</div>
-          <div class="text-base font-bold text-emerald-700 mt-0.5">${b.remaining_days} <span class="text-[11px] font-normal text-slate-500">วัน</span></div>
-          <div class="text-[10px] text-slate-400">ใช้ไป ${b.used_days}/${b.total_days}</div>
-        </div>
-      `).join("");
-    }
-
-    function renderRecentLogs(logs) {
-      const list = document.getElementById("recentLogsList");
-      if (!logs.length) {
-        list.innerHTML = `<li class="py-3 text-slate-400 text-center">ยังไม่มีประวัติการลงเวลา</li>`;
-        return;
-      }
-
-      list.innerHTML = logs.slice(0, 5).map(item => {
-        const isIn = item.action_type === "IN";
-        return `
-          <li class="py-2.5 flex items-center justify-between gap-2">
-            <div>
-              <span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold ${isIn ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"}">
-                ${isIn ? "เข้างาน" : "ออกงาน"}
+      // ประวัติคำขอลา
+      const reqs = data.leaveRequests || [];
+      document.getElementById("leaveRequestsList").innerHTML = reqs.length
+        ? reqs.map(r => `
+            <li class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-slate-800">${nameMap[r.leave_code] || r.leave_code} (${r.days} วัน)</div>
+                <div class="text-[11px] text-slate-500">${String(r.start_date).substring(0, 10)} ถึง ${String(r.end_date).substring(0, 10)}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                ${r.status || "pending"}
               </span>
-              <span class="ml-1.5 text-slate-700 font-medium">${item.date}</span>
-              <span class="text-slate-400">(${item.site_id})</span>
-            </div>
-            <div class="text-right">
-              <div class="font-semibold text-slate-800">${formatTimeOnly(item.timestamp)}</div>
-              <div class="text-[10px] text-slate-500">${item.time_status || ""}</div>
-            </div>
-          </li>
-        `;
-      }).join("");
+            </li>
+          `).join("")
+        : `<li class="py-3 text-center text-slate-400">ยังไม่มีประวัติการยื่นลา</li>`;
     }
 
-    function formatTimeOnly(ts) {
+    function formatTime(ts) {
       if (!ts) return "--:--";
-      const match = String(ts).match(/(\d{2}:\d{2})/);
-      return match ? match[1] : String(ts);
+      const m = String(ts).match(/(\d{2}:\d{2})/);
+      return m ? m[1] : String(ts);
     }
 
-    // ดึงพิกัด GPS ของเครื่อง
-    function getCurrentPosition() {
+    function getGPS() {
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) {
           reject(new Error("อุปกรณ์นี้ไม่รองรับ GPS"));
           return;
         }
         navigator.geolocation.getCurrentPosition(
-          pos => resolve({
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracy: pos.coords.accuracy
-          }),
-          err => {
-            const msgMap = {
-              1: "กรุณาอนุญาตการเข้าถึงตำแหน่งที่ตั้ง (GPS) ใน LINE หรือเบราว์เซอร์",
-              2: "ไม่สามารถระบุตำแหน่ง GPS ได้ กรุณาลองใหม่อีกครั้ง",
-              3: "หมดเวลาในการค้นหาตำแหน่ง GPS"
-            };
-            reject(new Error(msgMap[err.code] || "เกิดข้อผิดพลาดในการดึงพิกัด GPS"));
-          },
+          pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          err => reject(new Error("กรุณาอนุญาตการเข้าถึงตำแหน่งที่ตั้ง (GPS) ก่อนลงเวลา")),
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       });
     }
 
-    // ส่งคำขอลงเวลาเข้า / ออก
     async function handleAttendance(actionType) {
       hideAlert();
-      setAttendanceButtonsDisabled(true);
-      const gpsText = document.getElementById("gpsStatusText");
+      const btnIn = document.getElementById("btnCheckIn");
+      const btnOut = document.getElementById("btnCheckOut");
+      btnIn.disabled = true;
+      btnOut.disabled = true;
 
       try {
-        gpsText.textContent = "กำลังดึงพิกัด GPS...";
-        const coords = await getCurrentPosition();
-        gpsText.textContent = `พิกัด: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)} (±${Math.round(coords.accuracy)}m)`;
-
+        document.getElementById("gpsStatusText").textContent = "กำลังค้นหาตำแหน่ง GPS...";
+        const coords = await getGPS();
         setLoading(true, actionType === "IN" ? "กำลังบันทึกเวลาเข้างาน..." : "กำลังบันทึกเวลาออกงาน...");
-        const result = await callApi({
+
+        const res = await callApi({
           action: "recordAttendance",
           action_type: actionType,
           lat: coords.lat,
-          lng: coords.lng,
-          accuracy_m: coords.accuracy
+          lng: coords.lng
         });
 
         setLoading(false);
-        showAlert(result.message || `บันทึก${actionType === "IN" ? "เข้างาน" : "ออกงาน"}สำเร็จ`, "success");
+        showAlert(res.message, "success");
         await loadDashboard();
       } catch (err) {
         setLoading(false);
-        gpsText.textContent = "ระบบจะขอสิทธิ์เข้าถึงตำแหน่งที่ตั้ง (GPS) เฉพาะตอนกดปุ่มลงเวลา";
+        document.getElementById("gpsStatusText").textContent = "ตรวจสอบพิกัด GPS อัตโนมัติเมื่อกดลงเวลา";
         showAlert(err.message, "error");
       } finally {
-        setAttendanceButtonsDisabled(false);
+        btnIn.disabled = false;
+        btnOut.disabled = false;
+      }
+    }
+
+    async function handleLeaveSubmit(event) {
+      event.preventDefault();
+      hideAlert();
+      const btn = document.getElementById("btnLeaveSubmit");
+      btn.disabled = true;
+      btn.textContent = "กำลังส่งคำขอ...";
+
+      try {
+        const res = await callApi({
+          action: "submitLeave",
+          leave_code: document.getElementById("leaveCodeInput").value,
+          start_date: document.getElementById("leaveStartInput").value,
+          end_date: document.getElementById("leaveEndInput").value,
+          days: document.getElementById("leaveDaysInput").value,
+          reason: document.getElementById("leaveReasonInput").value.trim()
+        });
+
+        document.getElementById("leaveForm").reset();
+        showAlert(res.message, "success");
+        await loadDashboard();
+      } catch (err) {
+        showAlert(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "ส่งคำขออนุมัติลา";
       }
     }
 
