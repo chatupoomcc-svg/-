@@ -50,8 +50,9 @@
 
       <div class="space-y-3 pt-2">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">รหัสพนักงาน (เช่น EMP-001) *</label>
-          <input type="text" id="regEmpCode" placeholder="ระบุรหัสพนักงาน" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-sky-500" />
+          <label class="block text-xs font-medium text-slate-600 mb-1">รหัสพนักงานอัตโนมัติ (ปี + เลข 3 หลัก 001-999)</label>
+          <input type="text" id="regEmpCode" readonly value="กำลังสร้างรหัส..." class="w-full border border-slate-200 bg-slate-50 text-sky-700 font-mono font-semibold rounded-xl px-3.5 py-2.5 text-sm focus:outline-none" />
+          <p class="text-[10px] text-slate-400 mt-1">ระบบสร้างรหัสตามปีปัจจุบันและลำดับถัดไปอัตโนมัติ (เช่น 2026001)</p>
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อ - นามสกุลจริง *</label>
@@ -222,7 +223,7 @@
       <div class="grid grid-cols-2 gap-2.5">
         <div>
           <label class="block text-[11px] text-slate-500 mb-1">รหัสพนักงาน</label>
-          <input type="text" id="editEmpCode" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+          <input type="text" id="editEmpCode" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono" />
         </div>
         <div>
           <label class="block text-[11px] text-slate-500 mb-1">กะเวลาทำงาน</label>
@@ -354,6 +355,32 @@
       if (clockEl) clockEl.innerText = now.toLocaleTimeString("th-TH");
     }, 1000);
 
+    // สร้างรหัสพนักงานอัตโนมัติ รูปแบบ: ปี (YYYY) + เลข 3 หลัก (001 - 999) เช่น 2026001
+    function generateNextEmpCode(existingEmployees = []) {
+      const year = String(new Date().getFullYear());
+      let maxSeq = 0;
+
+      for (const emp of existingEmployees) {
+        const code = String(emp.emp_code || "").trim();
+        if (code.startsWith(year)) {
+          const suffix = code.slice(year.length);
+          if (/^\d{3,}$/.test(suffix)) {
+            const num = parseInt(suffix, 10);
+            if (!Number.isNaN(num) && num > maxSeq) {
+              maxSeq = num;
+            }
+          }
+        }
+      }
+
+      const nextSeq = maxSeq + 1;
+      if (nextSeq > 999) {
+        throw new Error(`รหัสพนักงานของปี ${year} ครบ 999 แล้ว`);
+      }
+
+      return `${year}${String(nextSeq).padStart(3, "0")}`;
+    }
+
     function applyUrlShortcut() {
       const params = new URLSearchParams(window.location.search);
       const section = params.get("section"); // 'attendance' หรือ 'request'
@@ -412,6 +439,11 @@
         document.getElementById("navName").innerText = lineProfile.displayName;
         document.getElementById("navRoleBadge").innerText = "ยังไม่ลงทะเบียน";
         document.getElementById("navSubInfo").innerText = "กรุณากรอกข้อมูลพนักงานครั้งแรก";
+        try {
+          document.getElementById("regEmpCode").value = generateNextEmpCode(allEmployees);
+        } catch (e) {
+          document.getElementById("regEmpCode").value = "เต็มโควตา 999";
+        }
         populateManagerDropdown("regManagerSelect");
         document.getElementById("viewRegister").classList.remove("hidden");
         return;
@@ -448,43 +480,52 @@
     }
 
     async function submitRegistration() {
-      const emp_code = document.getElementById("regEmpCode").value.trim();
       const full_name = document.getElementById("regFullName").value.trim();
       const department = document.getElementById("regDept").value.trim();
       const position = document.getElementById("regPos").value.trim();
       const phone = document.getElementById("regPhone").value.trim();
       const manager_line_id = document.getElementById("regManagerSelect").value;
 
-      if (!emp_code || !full_name || !department || !position) {
+      if (!full_name || !department || !position) {
         return alert("กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน");
       }
 
       const btn = document.getElementById("btnRegSubmit");
       btn.disabled = true;
-      btn.innerText = "กำลังบันทึกข้อมูล...";
+      btn.innerText = "กำลังสร้างรหัสและบันทึกข้อมูล...";
 
-      const isFirstUser = allEmployees.length === 0;
+      try {
+        const { data: latestEmps } = await db.from("employees").select("emp_code");
+        const emp_code = generateNextEmpCode(latestEmps || allEmployees);
+        document.getElementById("regEmpCode").value = emp_code;
 
-      const { error } = await db.from("employees").insert([{
-        line_user_id: lineProfile.userId,
-        line_display_name: lineProfile.displayName,
-        emp_code,
-        full_name,
-        department,
-        position,
-        phone,
-        manager_line_id: manager_line_id || null,
-        role_level: isFirstUser ? 9 : 1,
-        shift_time: "08:00-17:00",
-        status: "Active"
-      }]);
+        const isFirstUser = (latestEmps || allEmployees).length === 0;
 
-      btn.disabled = false;
-      btn.innerText = "ยืนยันการลงทะเบียนพนักงาน";
+        const { error } = await db.from("employees").insert([{
+          line_user_id: lineProfile.userId,
+          line_display_name: lineProfile.displayName,
+          emp_code,
+          full_name,
+          department,
+          position,
+          phone,
+          manager_line_id: manager_line_id || null,
+          role_level: isFirstUser ? 9 : 1,
+          shift_time: "08:00-17:00",
+          status: "Active"
+        }]);
 
-      if (error) return alert("ลงทะเบียนไม่สำเร็จ: " + error.message);
-      if (isFirstUser) alert("ลงทะเบียนสำเร็จ! เนื่องจากคุณเป็นผู้ใช้งานคนแรก ระบบได้กำหนดสิทธิ์ HR / Admin สูงสุดให้คุณอัตโนมัติ");
-      await refreshAllData();
+        if (error) throw error;
+        if (isFirstUser) {
+          alert(`ลงทะเบียนสำเร็จ! รหัสพนักงานของคุณคือ ${emp_code} และเนื่องจากคุณเป็นผู้ใช้งานคนแรก ระบบได้กำหนดสิทธิ์ HR / Admin สูงสุดให้คุณอัตโนมัติ`);
+        }
+        await refreshAllData();
+      } catch (err) {
+        alert("ลงทะเบียนไม่สำเร็จ: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "ยืนยันการลงทะเบียนพนักงาน";
+      }
     }
 
     function renderEmployeeDashboard() {
@@ -686,7 +727,7 @@
             <div class="space-y-1">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold text-slate-800">${e.full_name}</span>
-                <span class="text-[11px] bg-slate-100 px-2 py-0.5 rounded text-slate-600">${e.emp_code}</span>
+                <span class="text-[11px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-mono">${e.emp_code}</span>
                 <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">${getRoleTitle(e.role_level)}</span>
               </div>
               <p class="text-xs text-slate-600">แผนก: ${e.department} | ตำแหน่ง: ${e.position} | กะ: ${e.shift_time || "08:00-17:00"}</p>
