@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบลงเวลาและยื่นเอกสารออนไลน์ (V2)</title>
+  <title>ระบบลงเวลาและเอกสารออนไลน์ V3</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
@@ -109,7 +109,7 @@
 </head>
 <body>
   <div class="hero">
-    <div class="hero-sub">ระบบลงเวลาและเอกสารออนไลน์ V2</div>
+    <div class="hero-sub" id="appTitleText">ระบบลงเวลาและเอกสารออนไลน์ V3</div>
     <div class="hero-title" id="greetingText">สวัสดีครับ</div>
     <div class="clock-bar">
       <span>เวลาปัจจุบัน</span>
@@ -209,8 +209,32 @@
       lineUserId: "Uab0f0df937251b27889f28653453b5a1",
       displayName: "จตุภูมิ ชนก",
       me: null,
+      feConfig: null,
       gps: { lat: 0, lng: 0 }
     };
+
+    function applyFrontendConfig(cfg) {
+      if (!cfg) return;
+      state.feConfig = cfg;
+      if (cfg.app_title) {
+        document.getElementById("appTitleText").textContent = cfg.app_title;
+        document.title = cfg.app_title;
+      }
+      const prefix = cfg.greeting_prefix || "สวัสดีครับ คุณ";
+      document.getElementById("greetingText").textContent = `${prefix} ${state.displayName}`;
+      if (cfg.default_dept) {
+        document.getElementById("regDept").value = cfg.default_dept;
+      }
+      if (cfg.allow_register === false) {
+        document.getElementById("registerCard").classList.add("hidden");
+      }
+      if (cfg.show_admin_tab === false) {
+        document.getElementById("tabBtnAdmin").classList.add("hidden");
+      }
+      if (Number(cfg.cache_ttl_sec) > 0) {
+        CONFIG.CACHE_TTL_MS = Number(cfg.cache_ttl_sec) * 1000;
+      }
+    }
 
     function startClock() {
       const update = () => {
@@ -252,6 +276,10 @@
     }
 
     function detectGps() {
+      if (state.feConfig && state.feConfig.enable_gps === false) {
+        document.getElementById("gpsText").textContent = "GPS: ปิดการใช้งานจาก FrontendConfig";
+        return;
+      }
       if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(
         pos => {
@@ -282,8 +310,12 @@
 
     function renderMe(data, fromCache = false) {
       state.me = data;
+      if (data.feConfig) applyFrontendConfig(data.feConfig);
+
       if (!data.linked) {
-        document.getElementById("registerCard").classList.remove("hidden");
+        if (!data.feConfig || data.feConfig.allow_register !== false) {
+          document.getElementById("registerCard").classList.remove("hidden");
+        }
         document.getElementById("mainApp").classList.add("hidden");
         return;
       }
@@ -293,7 +325,7 @@
 
       const emp = data.employee || {};
       document.getElementById("userMeta").textContent =
-        `${emp.full_name || state.displayName} (${emp.emp_id || "-"}) • แผนก: ${emp.department || "-"} • สิทธิ์: ${emp.role || "staff"}${fromCache ? " • (แคช)" : ""}`;
+        `${emp.full_name || state.displayName} (${emp.emp_id || "-"}) • แผนก: ${emp.department || "-"} • ระดับสิทธิ์: ${emp.role || "staff"}${fromCache ? " • (แคช)" : ""}`;
 
       document.getElementById("pendingBadge").textContent =
         data.pendingCount > 0 ? `(${data.pendingCount})` : "";
@@ -336,7 +368,7 @@
     }
 
     async function loadMe(forceRefresh = false) {
-      const cacheKey = "HR_V2_ME_" + state.lineUserId;
+      const cacheKey = "HR_V3_ME_" + state.lineUserId;
       if (!forceRefresh) {
         const raw = sessionStorage.getItem(cacheKey);
         if (raw) {
@@ -353,6 +385,7 @@
         const data = await apiPost({ action: "getMe", lineUserId: state.lineUserId });
         sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
         renderMe(data, false);
+        detectGps();
       } catch (err) {
         showAlert(err.message || String(err), "err");
       }
@@ -500,7 +533,6 @@
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById("startDate").value = today;
       document.getElementById("endDate").value = today;
-      detectGps();
       await initLiffAuth();
       await loadMe(false);
     })();
