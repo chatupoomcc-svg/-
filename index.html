@@ -139,7 +139,7 @@
           </div>
 
           <p id="gpsStatusText" class="text-[11px] text-slate-400 text-center">
-            ตรวจสอบพิกัด GPS อัตโนมัติเมื่อกดลงเวลา
+            พร้อมลงเวลาเข้า-ออกงาน
           </p>
         </div>
       </div>
@@ -217,6 +217,8 @@
 
   <script>
     let liffProfile = null;
+    let cachedDashboardData = null;
+    let cachedCoords = null;
 
     function updateClock() {
       const now = new Date();
@@ -281,8 +283,22 @@
       return data;
     }
 
+    // อุ่นเครื่องดึงพิกัด GPS ล่วงหน้าตั้งแต่เปิดแอป ทำให้ตอนกดลงเวลาตอบสนองทันที
+    function warmUpGPS() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          cachedCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, time: Date.now() };
+          document.getElementById("gpsStatusText").textContent = "พิกัด GPS พร้อมใช้งานแล้ว";
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+      );
+    }
+
     async function initLiff() {
       try {
+        warmUpGPS();
         setLoading(true, "กำลังเชื่อมต่อ LINE LIFF...");
         await liff.init({ liffId: CONFIG.LIFF_ID });
 
@@ -313,7 +329,7 @@
 
     async function loadDashboard() {
       hideAlert();
-      setLoading(true, "กำลังตรวจสอบข้อมูลผู้ใช้งาน...");
+      setLoading(true, "กำลังโหลดข้อมูล...");
       document.getElementById("registerSection").classList.add("hidden");
       document.getElementById("tabHome").classList.add("hidden");
       document.getElementById("tabLeave").classList.add("hidden");
@@ -322,6 +338,7 @@
 
       try {
         const data = await callApi({ action: "getMe" });
+        cachedDashboardData = data;
 
         if (!data.linked) {
           const sites = data.availableSites || [];
@@ -420,7 +437,7 @@
                   <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${isIn ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}">
                     ${isIn ? "เข้างาน" : "ออกงาน"}
                   </span>
-                  <span class="ml-1.5 text-slate-700 font-medium">${String(item.date).substring(0, 10)}</span>
+                  <span class="ml-1.5 text-slate-700 font-medium">${String(item.date).replace(/^'/, "").substring(0, 10)}</span>
                 </div>
                 <div class="text-right">
                   <span class="font-bold text-slate-800">${formatTime(item.timestamp)}</span>
@@ -437,7 +454,7 @@
             <li class="py-2.5 flex items-center justify-between">
               <div>
                 <div class="font-bold text-slate-800">${nameMap[r.leave_code] || r.leave_code} (${r.total_days || r.days || 1} วัน)</div>
-                <div class="text-[11px] text-slate-500">${String(r.start_date).substring(0, 10)} ถึง ${String(r.end_date).substring(0, 10)}</div>
+                <div class="text-[11px] text-slate-500">${String(r.start_date).replace(/^'/, "").substring(0, 10)} ถึง ${String(r.end_date).replace(/^'/, "").substring(0, 10)}</div>
               </div>
               <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
                 ${r.status || "pending"}
@@ -449,20 +466,27 @@
 
     function formatTime(ts) {
       if (!ts) return "--:--";
-      const m = String(ts).match(/(\d{2}:\d{2})/);
+      const m = String(ts).replace(/^'/, "").match(/(\d{2}:\d{2})/);
       return m ? m[1] : String(ts);
     }
 
-    function getGPS() {
+    function getGPSFast() {
+      // ถ้ามีพิกัดที่จับไว้ไม่เกิน 2 นาที ใช้ทันทีไม่ต้องรอดาวเทียมใหม่
+      if (cachedCoords && (Date.now() - cachedCoords.time) < 120000) {
+        return Promise.resolve({ lat: cachedCoords.lat, lng: cachedCoords.lng });
+      }
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) {
           reject(new Error("อุปกรณ์นี้ไม่รองรับ GPS"));
           return;
         }
         navigator.geolocation.getCurrentPosition(
-          pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          pos => {
+            cachedCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, time: Date.now() };
+            resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          },
           err => reject(new Error("กรุณาอนุญาตการเข้าถึงตำแหน่งที่ตั้ง (GPS) ก่อนลงเวลา")),
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
         );
       });
     }
@@ -473,12 +497,12 @@
       const btnOut = document.getElementById("btnCheckOut");
       btnIn.disabled = true;
       btnOut.disabled = true;
+      const activeBtn = actionType === "IN" ? btnIn : btnOut;
+      const originalText = activeBtn.textContent;
+      activeBtn.textContent = "กำลังบันทึก...";
 
       try {
-        document.getElementById("gpsStatusText").textContent = "กำลังค้นหาตำแหน่ง GPS...";
-        const coords = await getGPS();
-        setLoading(true, actionType === "IN" ? "กำลังบันทึกเวลาเข้างาน..." : "กำลังบันทึกเวลาออกงาน...");
-
+        const coords = await getGPSFast();
         const res = await callApi({
           action: "recordAttendance",
           action_type: actionType,
@@ -486,16 +510,19 @@
           lng: coords.lng
         });
 
-        setLoading(false);
+        // อัปเดตหน้าจอทันทีโดยไม่ต้องรอโหลด API รอบที่ 2
+        if (cachedDashboardData && res.newLog) {
+          cachedDashboardData.todayLogs = [res.newLog, ...(cachedDashboardData.todayLogs || [])];
+          cachedDashboardData.recentLogs = [res.newLog, ...(cachedDashboardData.recentLogs || [])];
+          renderDashboard(cachedDashboardData);
+        }
         showAlert(res.message, "success");
-        await loadDashboard();
       } catch (err) {
-        setLoading(false);
-        document.getElementById("gpsStatusText").textContent = "ตรวจสอบพิกัด GPS อัตโนมัติเมื่อกดลงเวลา";
         showAlert(err.message, "error");
       } finally {
         btnIn.disabled = false;
         btnOut.disabled = false;
+        activeBtn.textContent = originalText;
       }
     }
 
