@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ระบบลงเวลางานผ่าน LINE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- ตั้งค่า LIFF ID และ URL ของ Google Apps Script Web App -->
+  <script>
+    const CONFIG = {
+      LIFF_ID: "2013142563-nr5I5Z7b",
+      API_URL: "https://script.google.com/macros/s/AKfycbwI6B0PIwX5Gp9xkKYFZh2MV-zvJflYh_AivSo_MBGTRBFcwNr2bp0BwBrGq2HjtR6g/exec"
+    };
+  </script>
+
+  <div class="max-w-md mx-auto min-h-screen bg-white shadow-sm flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-emerald-600 text-white px-5 py-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold leading-tight">ระบบลงเวลางาน</h1>
+        <p id="liveClock" class="text-xs text-emerald-100 mt-0.5">--:--:--</p>
+      </div>
+      <button
+        id="btnRefresh"
+        onclick="loadDashboard()"
+        class="text-xs bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition px-3 py-1.5 rounded-lg hidden"
+      >
+        รีเฟรช
+      </button>
+    </header>
+
+    <!-- Global Alert Banner -->
+    <div id="alertBox" class="hidden mx-4 mt-4 p-3 rounded-xl text-sm border"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingScreen" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+      <div class="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p id="loadingText" class="text-sm text-slate-600">กำลังเชื่อมต่อ LINE LIFF...</p>
+    </div>
+
+    <!-- 1. หน้ายืนยันตัวตน (แสดงเมื่อยังไม่ผูก line_user_id กับ emp_id) -->
+    <section id="verifySection" class="hidden flex-1 p-5 space-y-4">
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+        <h2 class="font-bold text-amber-900 text-base">ยืนยันตัวตนผู้ใช้งานครั้งแรก</h2>
+        <p class="text-xs text-amber-800 mt-1 leading-relaxed">
+          กรุณากรอกรหัสพนักงานและรหัสยืนยัน 6 หลักที่ได้รับจากฝ่ายบุคคล (HR) เพื่อผูกบัญชี LINE ของคุณ
+        </p>
+      </div>
+
+      <form id="verifyForm" onsubmit="handleVerify(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">รหัสพนักงาน (emp_id)</label>
+          <input
+            type="text"
+            id="empIdInput"
+            required
+            placeholder="เช่น EMP002"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 uppercase"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">รหัสยืนยัน (verify_code)</label>
+          <input
+            type="text"
+            id="verifyCodeInput"
+            required
+            maxlength="6"
+            inputmode="numeric"
+            placeholder="รหัส 6 หลัก"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 tracking-widest"
+          />
+        </div>
+
+        <button
+          type="submit"
+          id="btnVerifySubmit"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 active:scale-[0.99] transition text-white font-semibold py-3 rounded-xl shadow-sm"
+        >
+          ยืนยันตัวตนและผูกบัญชี
+        </button>
+      </form>
+    </section>
+
+    <!-- 2. หน้าหลัก (เมื่อผูกบัญชีเรียบร้อยแล้ว) -->
+    <main id="homeSection" class="hidden flex-1 p-4 space-y-4 pb-8">
+
+      <!-- การ์ดข้อมูลพนักงาน -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+        <div class="flex items-center gap-3.5">
+          <img
+            id="lineAvatar"
+            src=""
+            alt="Profile"
+            class="w-14 h-14 rounded-full object-cover bg-slate-200 border border-slate-300 hidden"
+          />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="empCodeBadge" class="text-xs font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-semibold">EMP---</span>
+              <span id="empRoleBadge" class="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md capitalize">staff</span>
+            </div>
+            <h2 id="empFullName" class="text-base font-bold text-slate-900 truncate mt-1">-</h2>
+            <p id="empShiftInfo" class="text-xs text-slate-500 truncate">กะ: -</p>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
+          <span class="text-slate-500">ไซต์ที่รับผิดชอบ:</span>
+          <span id="empSites" class="font-medium text-slate-700 text-right">-</span>
+        </div>
+      </div>
+
+      <!-- สถานะการลงเวลาวันนี้ -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-slate-800">สถานะวันนี้</span>
+          <span id="todayDateLabel" class="text-xs text-slate-500">-</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3">
+            <div class="text-xs text-emerald-700">เวลาเข้างาน (IN)</div>
+            <div id="todayInTime" class="text-base font-bold text-slate-900 mt-1">--:--</div>
+            <div id="todayInStatus" class="text-[11px] text-slate-500 mt-0.5">ยังไม่ได้ลงเวลา</div>
+          </div>
+
+          <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3">
+            <div class="text-xs text-blue-700">เวลาออกงาน (OUT)</div>
+            <div id="todayOutTime" class="text-base font-bold text-slate-900 mt-1">--:--</div>
+            <div id="todayOutStatus" class="text-[11px] text-slate-500 mt-0.5">ยังไม่ได้ลงเวลา</div>
+          </div>
+        </div>
+
+        <!-- ปุ่มลงเวลาเข้า / ออก -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button
+            id="btnCheckIn"
+            onclick="handleAttendance('IN')"
+            class="bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm flex flex-col items-center justify-center"
+          >
+            <span>ลงเวลาเข้า</span>
+            <span class="text-[11px] font-normal opacity-90">ใช้พิกัด GPS</span>
+          </button>
+
+          <button
+            id="btnCheckOut"
+            onclick="handleAttendance('OUT')"
+            class="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm flex flex-col items-center justify-center"
+          >
+            <span>ลงเวลาออก</span>
+            <span class="text-[11px] font-normal opacity-90">ใช้พิกัด GPS</span>
+          </button>
+        </div>
+
+        <p id="gpsStatusText" class="text-[11px] text-slate-400 text-center">
+          ระบบจะขอสิทธิ์เข้าถึงตำแหน่งที่ตั้ง (GPS) เฉพาะตอนกดปุ่มลงเวลา
+        </p>
+      </div>
+
+      <!-- ยอดวันลาคงเหลือ -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4">
+        <h3 class="text-sm font-semibold text-slate-800 mb-3">ยอดวันลาคงเหลือ</h3>
+        <div id="leaveBalancesList" class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <div class="text-xs text-slate-500">ลาป่วย</div>
+            <div class="text-base font-bold text-slate-800 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <div class="text-xs text-slate-500">ลากิจ</div>
+            <div class="text-base font-bold text-slate-800 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <div class="text-xs text-slate-500">ลาพักร้อน</div>
+            <div class="text-base font-bold text-slate-800 mt-0.5">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ประวัติการลงเวลาล่าสุด -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4">
+        <h3 class="text-sm font-semibold text-slate-800 mb-2.5">ประวัติลงเวลาล่าสุด</h3>
+        <ul id="recentLogsList" class="divide-y divide-slate-100 text-xs">
+          <li class="py-3 text-slate-400 text-center">กำลังโหลดข้อมูล...</li>
+        </ul>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    let liffProfile = null;
+    let liffIdToken = "";
+    let currentEmployee = null;
+
+    // นาฬิกาเรียลไทม์
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("liveClock").textContent = now.toLocaleString("th-TH", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function showAlert(message, type = "info") {
+      const box = document.getElementById("alertBox");
+      const styles = {
+        info: "bg-blue-50 text-blue-800 border-blue-200",
+        success: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        error: "bg-red-50 text-red-800 border-red-200",
+        warning: "bg-amber-50 text-amber-800 border-amber-200"
+      };
+      box.className = `mx-4 mt-4 p-3 rounded-xl text-sm border ${styles[type] || styles.info}`;
+      box.textContent = message;
+      box.classList.remove("hidden");
+    }
+
+    function hideAlert() {
+      document.getElementById("alertBox").classList.add("hidden");
+    }
+
+    function setLoading(show, text = "กำลังดำเนินการ...") {
+      document.getElementById("loadingText").textContent = text;
+      document.getElementById("loadingScreen").classList.toggle("hidden", !show);
+    }
+
+    function setAttendanceButtonsDisabled(disabled) {
+      document.getElementById("btnCheckIn").disabled = disabled;
+      document.getElementById("btnCheckOut").disabled = disabled;
+    }
+
+    // เริ่มต้น LIFF
+    async function initLiff() {
+      try {
+        setLoading(true, "กำลังเชื่อมต่อ LINE LIFF...");
+        await liff.init({ liffId: CONFIG.LIFF_ID });
+
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+
+        liffIdToken = liff.getIDToken() || "";
+        liffProfile = await liff.getProfile();
+
+        if (liffProfile.pictureUrl) {
+          const avatarEl = document.getElementById("lineAvatar");
+          avatarEl.src = liffProfile.pictureUrl;
+          avatarEl.classList.remove("hidden");
+        }
+
+        await loadDashboard();
+      } catch (err) {
+        setLoading(false);
+        showAlert("ไม่สามารถเริ่มต้น LIFF ได้: " + err.message, "error");
+      }
+    }
+
+    // เรียก API ของ Google Apps Script
+    async function callApi(payload) {
+      const res = await fetch(CONFIG.API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          ...payload,
+          idToken: liffIdToken,
+          lineUserId: liffProfile?.userId || ""
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        throw new Error(data.message || "เกิดข้อผิดพลาดจากระบบหลังบ้าน");
+      }
+      return data;
+    }
+
+    // โหลดข้อมูลหน้าหลักหรือส่งไปหน้ายืนยันตัวตน
+    async function loadDashboard() {
+      hideAlert();
+      setLoading(true, "กำลังตรวจสอบข้อมูลพนักงาน...");
+      document.getElementById("homeSection").classList.add("hidden");
+      document.getElementById("verifySection").classList.add("hidden");
+      document.getElementById("btnRefresh").classList.add("hidden");
+
+      try {
+        const data = await callApi({ action: "getMe" });
+
+        if (!data.linked) {
+          setLoading(false);
+          document.getElementById("verifySection").classList.remove("hidden");
+          return;
+        }
+
+        currentEmployee = data.employee;
+        renderEmployee(data.employee, data.sites || [], data.shift || null);
+        renderTodayStatus(data.todayLogs || []);
+        renderLeaveBalances(data.leaveBalances || []);
+        renderRecentLogs(data.recentLogs || []);
+
+        setLoading(false);
+        document.getElementById("homeSection").classList.remove("hidden");
+        document.getElementById("btnRefresh").classList.remove("hidden");
+      } catch (err) {
+        setLoading(false);
+        showAlert(err.message, "error");
+      }
+    }
+
+    // ยืนยันตัวตนผูกบัญชี LINE
+    async function handleVerify(event) {
+      event.preventDefault();
+      hideAlert();
+
+      const empId = document.getElementById("empIdInput").value.trim().toUpperCase();
+      const verifyCode = document.getElementById("verifyCodeInput").value.trim();
+      const btn = document.getElementById("btnVerifySubmit");
+
+      btn.disabled = true;
+      btn.textContent = "กำลังตรวจสอบ...";
+
+      try {
+        await callApi({
+          action: "verifyEmployee",
+          emp_id: empId,
+          verify_code: verifyCode,
+          display_name: liffProfile?.displayName || ""
+        });
+        showAlert("ผูกบัญชีสำเร็จ! กำลังเข้าสู่หน้าหลัก...", "success");
+        await loadDashboard();
+      } catch (err) {
+        showAlert(err.message, "error");
+        btn.disabled = false;
+        btn.textContent = "ยืนยันตัวตนและผูกบัญชี";
+      }
+    }
+
+    function renderEmployee(emp, sites, shift) {
+      document.getElementById("empCodeBadge").textContent = emp.emp_id || "-";
+      document.getElementById("empRoleBadge").textContent = emp.role || "staff";
+      document.getElementById("empFullName").textContent = emp.full_name || liffProfile?.displayName || "-";
+      document.getElementById("empShiftInfo").textContent = shift
+        ? `กะ: ${shift.shift_name} (${shift.start_time} - ${shift.end_time})`
+        : `รหัสกะ: ${emp.shift_id || "-"}`;
+
+      const siteNames = sites.length
+        ? sites.map(s => `${s.site_name} (${s.radius_m}m)`).join(", ")
+        : (emp.site_ids || "-");
+      document.getElementById("empSites").textContent = siteNames;
+    }
+
+    function renderTodayStatus(todayLogs) {
+      const todayStr = new Date().toLocaleDateString("th-TH", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+      document.getElementById("todayDateLabel").textContent = todayStr;
+
+      const inLog = todayLogs.find(x => x.action_type === "IN");
+      const outLog = todayLogs.find(x => x.action_type === "OUT");
+
+      document.getElementById("todayInTime").textContent = inLog ? formatTimeOnly(inLog.timestamp) : "--:--";
+      document.getElementById("todayInStatus").textContent = inLog
+        ? `${inLog.site_id} · ${inLog.time_status}`
+        : "ยังไม่ได้ลงเวลา";
+
+      document.getElementById("todayOutTime").textContent = outLog ? formatTimeOnly(outLog.timestamp) : "--:--";
+      document.getElementById("todayOutStatus").textContent = outLog
+        ? `${outLog.site_id} · ${outLog.time_status}`
+        : "ยังไม่ได้ลงเวลา";
+    }
+
+    function renderLeaveBalances(balances) {
+      const container = document.getElementById("leaveBalancesList");
+      if (!balances.length) {
+        container.innerHTML = `<div class="col-span-3 text-xs text-slate-400 py-2">ไม่พบข้อมูลยอดวันลา</div>`;
+        return;
+      }
+
+      const nameMap = {
+        SICK: "ลาป่วย",
+        PERSONAL: "ลากิจ",
+        ANNUAL: "ลาพักร้อน"
+      };
+
+      container.innerHTML = balances.map(b => `
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+          <div class="text-xs text-slate-600 font-medium">${nameMap[b.leave_code] || b.leave_code}</div>
+          <div class="text-base font-bold text-emerald-700 mt-0.5">${b.remaining_days} <span class="text-[11px] font-normal text-slate-500">วัน</span></div>
+          <div class="text-[10px] text-slate-400">ใช้ไป ${b.used_days}/${b.total_days}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderRecentLogs(logs) {
+      const list = document.getElementById("recentLogsList");
+      if (!logs.length) {
+        list.innerHTML = `<li class="py-3 text-slate-400 text-center">ยังไม่มีประวัติการลงเวลา</li>`;
+        return;
+      }
+
+      list.innerHTML = logs.slice(0, 5).map(item => {
+        const isIn = item.action_type === "IN";
+        return `
+          <li class="py-2.5 flex items-center justify-between gap-2">
+            <div>
+              <span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold ${isIn ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"}">
+                ${isIn ? "เข้างาน" : "ออกงาน"}
+              </span>
+              <span class="ml-1.5 text-slate-700 font-medium">${item.date}</span>
+              <span class="text-slate-400">(${item.site_id})</span>
+            </div>
+            <div class="text-right">
+              <div class="font-semibold text-slate-800">${formatTimeOnly(item.timestamp)}</div>
+              <div class="text-[10px] text-slate-500">${item.time_status || ""}</div>
+            </div>
+          </li>
+        `;
+      }).join("");
+    }
+
+    function formatTimeOnly(ts) {
+      if (!ts) return "--:--";
+      const match = String(ts).match(/(\d{2}:\d{2})/);
+      return match ? match[1] : String(ts);
+    }
+
+    // ดึงพิกัด GPS ของเครื่อง
+    function getCurrentPosition() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error("อุปกรณ์นี้ไม่รองรับ GPS"));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          }),
+          err => {
+            const msgMap = {
+              1: "กรุณาอนุญาตการเข้าถึงตำแหน่งที่ตั้ง (GPS) ใน LINE หรือเบราว์เซอร์",
+              2: "ไม่สามารถระบุตำแหน่ง GPS ได้ กรุณาลองใหม่อีกครั้ง",
+              3: "หมดเวลาในการค้นหาตำแหน่ง GPS"
+            };
+            reject(new Error(msgMap[err.code] || "เกิดข้อผิดพลาดในการดึงพิกัด GPS"));
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      });
+    }
+
+    // ส่งคำขอลงเวลาเข้า / ออก
+    async function handleAttendance(actionType) {
+      hideAlert();
+      setAttendanceButtonsDisabled(true);
+      const gpsText = document.getElementById("gpsStatusText");
+
+      try {
+        gpsText.textContent = "กำลังดึงพิกัด GPS...";
+        const coords = await getCurrentPosition();
+        gpsText.textContent = `พิกัด: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)} (±${Math.round(coords.accuracy)}m)`;
+
+        setLoading(true, actionType === "IN" ? "กำลังบันทึกเวลาเข้างาน..." : "กำลังบันทึกเวลาออกงาน...");
+        const result = await callApi({
+          action: "recordAttendance",
+          action_type: actionType,
+          lat: coords.lat,
+          lng: coords.lng,
+          accuracy_m: coords.accuracy
+        });
+
+        setLoading(false);
+        showAlert(result.message || `บันทึก${actionType === "IN" ? "เข้างาน" : "ออกงาน"}สำเร็จ`, "success");
+        await loadDashboard();
+      } catch (err) {
+        setLoading(false);
+        gpsText.textContent = "ระบบจะขอสิทธิ์เข้าถึงตำแหน่งที่ตั้ง (GPS) เฉพาะตอนกดปุ่มลงเวลา";
+        showAlert(err.message, "error");
+      } finally {
+        setAttendanceButtonsDisabled(false);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", initLiff);
+  </script>
+</body>
+</html>
