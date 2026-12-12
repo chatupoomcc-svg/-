@@ -201,7 +201,7 @@
   <script>
     const CONFIG = {
       LIFF_ID: "ใส่_LIFF_ID_ของคุณ",
-      API_URL: "ใส่_WEB_APP_URL_ของคุณ",
+      API_URL: "https://script.google.com/macros/s/AKfycbwI6B0PIwX5Gp9xkKYFZh2MV-zvJflYh_AivSo_MBGTRBFcwNr2bp0BwBrGq2HjtR6g/exec",
       CACHE_TTL_MS: 60000
     };
 
@@ -325,7 +325,7 @@
 
       const emp = data.employee || {};
       document.getElementById("userMeta").textContent =
-        `${emp.full_name || state.displayName} (${emp.emp_id || "-"}) • แผนก: ${emp.department || "-"} • ระดับสิทธิ์: ${emp.role || "staff"}${fromCache ? " • (แคช)" : ""}`;
+        `${emp.full_name || state.displayName} (${emp.emp_id || "-"}) • แผนก: ${emp.department || "-"} • ระดับสิทธิ์: ${emp.role || "staff"}` + (fromCache ? " • (แคช)" : "");
 
       document.getElementById("pendingBadge").textContent =
         data.pendingCount > 0 ? `(${data.pendingCount})` : "";
