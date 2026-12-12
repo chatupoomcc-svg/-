@@ -54,7 +54,7 @@
       <p id="loadingText" class="text-sm text-slate-600">กำลังเชื่อมต่อบัญชี LINE...</p>
     </div>
 
-    <!-- 1. หน้าลงทะเบียนครั้งแรก (สร้างข้อมูลพนักงานใหม่และบันทึกทันที) -->
+    <!-- 1. หน้าลงทะเบียนครั้งแรก -->
     <section id="registerSection" class="hidden flex-1 p-4 space-y-4">
       <div class="bg-white border border-sky-100 rounded-2xl p-5 shadow-sm space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
@@ -114,10 +114,8 @@
       </div>
     </section>
 
-    <!-- 2. หน้าหลัก (Dashboard & ลงเวลา) -->
+    <!-- 2. หน้าหลัก -->
     <main id="tabHome" class="hidden flex-1 p-4 space-y-4">
-
-      <!-- การ์ดสถานะ & กะงาน (สไตล์การ์ดอนุมัติ) -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div class="bg-emerald-500 text-white px-4 py-3 flex items-center justify-between">
           <div>
@@ -145,11 +143,10 @@
             <span class="text-slate-500">กะการทำงาน</span>
             <span class="font-semibold text-slate-800 flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>
-              <span id="shiftLabel">กะปกติ 08:00-17:00</span>
+              <span id="shiftLabel">กะปกติ (08:30-17:30)</span>
             </span>
           </div>
 
-          <!-- เวลาเข้า - ออก วันนี้ -->
           <div class="grid grid-cols-2 gap-2.5 pt-1">
             <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3">
               <div class="text-[11px] text-slate-500">เข้างานวันนี้ (IN)</div>
@@ -164,7 +161,6 @@
             </div>
           </div>
 
-          <!-- ปุ่มลงเวลาขนาดใหญ่ -->
           <div class="grid grid-cols-2 gap-2.5 pt-1">
             <button
               id="btnCheckIn"
@@ -188,7 +184,6 @@
         </div>
       </div>
 
-      <!-- ยอดวันลาคงเหลือ -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-sm font-bold text-slate-800">สิทธิ์วันลาคงเหลือ</h3>
@@ -197,7 +192,6 @@
         <div id="leaveBalancesGrid" class="grid grid-cols-3 gap-2 text-center"></div>
       </div>
 
-      <!-- ประวัติลงเวลาล่าสุด -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
         <h3 class="text-sm font-bold text-slate-800 mb-2">ประวัติลงเวลาล่าสุด</h3>
         <ul id="recentLogsList" class="divide-y divide-slate-100 text-xs"></ul>
@@ -373,7 +367,6 @@
         const data = await callApi({ action: "getMe" });
         currentData = data;
 
-        // ถ้าเข้าครั้งแรก ยังไม่มีข้อมูล -> แสดงหน้าสร้างโปรไฟล์ใหม่
         if (!data.linked) {
           const sites = data.availableSites || [];
           if (sites.length > 0) {
@@ -427,6 +420,16 @@
       }
     }
 
+    function translateTimeStatus(st) {
+      const map = {
+        on_time: "ตรงเวลา",
+        late: "สาย",
+        early_leave: "ออกก่อนเวลา",
+        normal: "ปกติ"
+      };
+      return map[st] || st || "";
+    }
+
     function renderDashboard(data) {
       const emp = data.employee || {};
       const shift = data.shift || {};
@@ -438,20 +441,18 @@
       document.getElementById("cardSiteName").textContent = sites.length
         ? sites.map(s => s.site_name).join(", ")
         : (emp.site_ids || "สถานที่ทำงานหลัก");
-      document.getElementById("shiftLabel").textContent = `${shift.shift_name || "กะปกติ"} ${shift.start_time || "08:00"}-${shift.end_time || "17:00"}`;
+      document.getElementById("shiftLabel").textContent = shift.shift_name || `กะปกติ (${shift.start_time || "08:30"}-${shift.end_time || "17:30"})`;
 
-      // เวลาเข้า-ออกวันนี้
       const todayLogs = data.todayLogs || [];
       const inLog = todayLogs.find(x => x.action_type === "IN");
       const outLog = todayLogs.find(x => x.action_type === "OUT");
 
       document.getElementById("todayInTime").textContent = inLog ? formatTime(inLog.timestamp) : "--:--";
-      document.getElementById("todayInNote").textContent = inLog ? `${inLog.time_status}` : "ยังไม่ได้ลงเวลา";
+      document.getElementById("todayInNote").textContent = inLog ? translateTimeStatus(inLog.time_status) : "ยังไม่ได้ลงเวลา";
 
       document.getElementById("todayOutTime").textContent = outLog ? formatTime(outLog.timestamp) : "--:--";
-      document.getElementById("todayOutNote").textContent = outLog ? `${outLog.time_status}` : "ยังไม่ได้ลงเวลา";
+      document.getElementById("todayOutNote").textContent = outLog ? translateTimeStatus(outLog.time_status) : "ยังไม่ได้ลงเวลา";
 
-      // ยอดวันลา
       const nameMap = { SICK: "ลาป่วย", PERSONAL: "ลากิจ", ANNUAL: "ลาพักร้อน" };
       const balances = data.leaveBalances || [];
       document.getElementById("leaveBalancesGrid").innerHTML = balances.length
@@ -463,7 +464,6 @@
           `).join("")
         : `<div class="col-span-3 text-xs text-slate-400 py-2">ไม่มีข้อมูลวันลา</div>`;
 
-      // ประวัติลงเวลา
       const logs = data.recentLogs || [];
       document.getElementById("recentLogsList").innerHTML = logs.length
         ? logs.slice(0, 6).map(item => {
@@ -478,20 +478,19 @@
                 </div>
                 <div class="text-right">
                   <span class="font-bold text-slate-800">${formatTime(item.timestamp)}</span>
-                  <span class="block text-[10px] text-slate-400">${item.time_status || ""}</span>
+                  <span class="block text-[10px] text-slate-400">${translateTimeStatus(item.time_status)}</span>
                 </div>
               </li>
             `;
           }).join("")
         : `<li class="py-3 text-center text-slate-400">ยังไม่มีประวัติการลงเวลา</li>`;
 
-      // ประวัติคำขอลา
       const reqs = data.leaveRequests || [];
       document.getElementById("leaveRequestsList").innerHTML = reqs.length
         ? reqs.map(r => `
             <li class="py-2.5 flex items-center justify-between">
               <div>
-                <div class="font-bold text-slate-800">${nameMap[r.leave_code] || r.leave_code} (${r.days} วัน)</div>
+                <div class="font-bold text-slate-800">${nameMap[r.leave_code] || r.leave_code} (${r.total_days || r.days || 1} วัน)</div>
                 <div class="text-[11px] text-slate-500">${String(r.start_date).substring(0, 10)} ถึง ${String(r.end_date).substring(0, 10)}</div>
               </div>
               <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
