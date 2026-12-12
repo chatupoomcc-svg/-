@@ -18,7 +18,7 @@
 
   <!-- Top Navbar -->
   <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-40 shadow-md">
-    <div class="max-w-4xl mx-auto flex justify-between items-center">
+    <div class="max-w-5xl mx-auto flex flex-wrap justify-between items-center gap-2">
       <div class="flex items-center gap-2.5">
         <img id="navAvatar" src="https://via.placeholder.com/40" class="w-9 h-9 rounded-full border-2 border-sky-400 object-cover" />
         <div>
@@ -30,14 +30,43 @@
         </div>
       </div>
 
-      <!-- เมนูสลับหน้าตามสิทธิ์ -->
-      <div id="navTabs" class="hidden flex gap-1 bg-slate-800 p-1 rounded-xl text-xs">
-        <button onclick="switchMainView('employee')" id="btnViewEmp" class="px-3 py-1.5 rounded-lg tab-active transition">หน้าพนักงาน</button>
-        <button onclick="switchMainView('approver')" id="btnViewApp" class="hidden px-3 py-1.5 rounded-lg tab-inactive transition">อนุมัติทีม</button>
-        <button onclick="switchMainView('admin')" id="btnViewAdm" class="hidden px-3 py-1.5 rounded-lg tab-inactive transition">หลังบ้าน HR</button>
+      <!-- เมนูสลับหน้าตามสิทธิ์ + ปุ่มแจ้งเตือน -->
+      <div id="navTabs" class="hidden flex items-center gap-1.5">
+        <button onclick="toggleNotificationDrawer()" class="relative bg-slate-800 hover:bg-slate-700 text-white p-2 rounded-xl transition" title="การแจ้งเตือน">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-sky-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span id="notiBadgeCount" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+
+        <div class="flex gap-1 bg-slate-800 p-1 rounded-xl text-xs">
+          <button onclick="switchMainView('employee')" id="btnViewEmp" class="px-2.5 py-1.5 rounded-lg tab-active transition">หน้าพนักงาน</button>
+          <button onclick="switchMainView('profile')" id="btnViewProf" class="px-2.5 py-1.5 rounded-lg tab-inactive transition">ข้อมูลส่วนตัว</button>
+          <button onclick="switchMainView('approver')" id="btnViewApp" class="hidden px-2.5 py-1.5 rounded-lg tab-inactive transition relative">
+            อนุมัติทีม
+            <span id="appBadgeCount" class="hidden ml-1 bg-amber-500 text-slate-900 text-[9px] font-bold px-1.5 rounded-full">0</span>
+          </button>
+          <button onclick="switchMainView('admin')" id="btnViewAdm" class="hidden px-2.5 py-1.5 rounded-lg tab-inactive transition relative">
+            หลังบ้าน HR
+            <span id="admBadgeCount" class="hidden ml-1 bg-rose-500 text-white text-[9px] font-bold px-1.5 rounded-full">0</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
+
+  <!-- ==================== กล่องแจ้งเตือน (Notification Drawer) ==================== -->
+  <div id="notiDrawer" class="hidden max-w-md mx-auto px-4 pt-3">
+    <div class="bg-white rounded-2xl p-4 shadow-lg border border-sky-200 space-y-2.5">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span> ศูนย์แจ้งเตือนล่าสุดของคุณ
+        </h3>
+        <button onclick="toggleNotificationDrawer()" class="text-[11px] text-slate-400 hover:text-slate-600">ปิด [x]</button>
+      </div>
+      <div id="notiList" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
 
   <!-- ==================== 0. หน้าลงทะเบียนพนักงานใหม่ ==================== -->
   <section id="viewRegister" class="hidden max-w-md mx-auto p-4 mt-2">
@@ -52,7 +81,6 @@
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">รหัสพนักงานอัตโนมัติ (ปี + เลข 3 หลัก 001-999)</label>
           <input type="text" id="regEmpCode" readonly value="กำลังสร้างรหัส..." class="w-full border border-slate-200 bg-slate-50 text-sky-700 font-mono font-semibold rounded-xl px-3.5 py-2.5 text-sm focus:outline-none" />
-          <p class="text-[10px] text-slate-400 mt-1">ระบบสร้างรหัสตามปีปัจจุบันและลำดับถัดไปอัตโนมัติ (เช่น 2026001)</p>
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อ - นามสกุลจริง *</label>
@@ -86,9 +114,15 @@
     </div>
   </section>
 
-  <!-- ==================== 1. หน้าพนักงาน (ลงเวลา + ขอเอกสาร + ดูประวัติส่วนตัว) ==================== -->
+  <!-- ==================== 1. หน้าพนักงาน (ลงเวลา + ขอเอกสาร + วันลาคงเหลือ) ==================== -->
   <section id="viewEmployee" class="hidden max-w-md mx-auto p-4 space-y-4">
-    <!-- การ์ดข้อมูลพนักงาน & กะงาน -->
+    <!-- แถบแจ้งเตือนด่วนบนหน้าพนักงาน -->
+    <div id="empAlertBanner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-800 flex justify-between items-center gap-2">
+      <span id="empAlertText">-</span>
+      <button onclick="switchMainView('approver')" id="empAlertBtn" class="hidden shrink-0 bg-amber-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-medium">ตรวจสอบ</button>
+    </div>
+
+    <!-- การ์ดข้อมูลพนักงาน & วันลาคงเหลือย่อ -->
     <div class="bg-gradient-to-br from-sky-600 to-blue-700 rounded-2xl p-5 text-white shadow-md">
       <div class="flex justify-between items-start">
         <div>
@@ -96,9 +130,28 @@
           <h2 class="text-lg font-bold mt-0.5" id="empCardName">-</h2>
           <p class="text-xs text-sky-100 mt-0.5" id="empCardDeptPos">-</p>
         </div>
-        <span class="bg-white/20 text-white text-[11px] px-2.5 py-1 rounded-full font-medium" id="empCardShift">กะปกติ 08:00-17:00</span>
+        <button onclick="switchMainView('profile')" class="bg-white/20 hover:bg-white/30 text-white text-[11px] px-2.5 py-1 rounded-full font-medium transition">
+          ดูข้อมูลประจำตัว &gt;
+        </button>
       </div>
-      <div class="mt-3 pt-3 border-t border-white/15 flex justify-between items-center text-xs text-sky-100">
+
+      <!-- สรุปวันลาคงเหลือ 3 ประเภทหลัก -->
+      <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/15 text-center">
+        <div class="bg-white/10 rounded-xl py-1.5 px-1">
+          <p class="text-[10px] text-sky-100">ลาป่วยคงเหลือ</p>
+          <p class="text-sm font-bold" id="miniLeaveSick">30 วัน</p>
+        </div>
+        <div class="bg-white/10 rounded-xl py-1.5 px-1">
+          <p class="text-[10px] text-sky-100">ลากิจคงเหลือ</p>
+          <p class="text-sm font-bold" id="miniLeavePersonal">6 วัน</p>
+        </div>
+        <div class="bg-white/10 rounded-xl py-1.5 px-1">
+          <p class="text-[10px] text-sky-100">พักร้อนคงเหลือ</p>
+          <p class="text-sm font-bold" id="miniLeaveVacation">6 วัน</p>
+        </div>
+      </div>
+
+      <div class="mt-3 pt-2.5 border-t border-white/15 flex justify-between items-center text-xs text-sky-100">
         <span>หัวหน้าผู้อนุมัติ: <strong id="empCardManager" class="text-white">-</strong></span>
         <span id="liveClock" class="font-mono font-semibold text-white">00:00:00</span>
       </div>
@@ -126,24 +179,35 @@
 
     <!-- ยื่นคำขอเอกสาร / ลา / เบิก / แนบไฟล์ -->
     <div id="cardRequest" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
-      <h3 class="font-semibold text-slate-800 text-sm">ยื่นขอเอกสาร / แจ้งคำร้องขออนุมัติ</h3>
+      <h3 class="font-semibold text-slate-800 text-sm">ยื่นขอเอกสาร / แจ้งลาขออนุมัติ</h3>
       
       <div class="grid grid-cols-2 gap-2.5">
         <div>
           <label class="block text-[11px] text-slate-500 mb-1">ประเภทคำขอ *</label>
-          <select id="reqType" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-sky-500">
+          <select id="reqType" onchange="toggleLeaveDaysInput()" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-sky-500">
             <option value="ขอหนังสือรับรองเงินเดือน">ขอหนังสือรับรองเงินเดือน</option>
             <option value="ขอสลิปเงินเดือน">ขอสลิปเงินเดือน</option>
             <option value="ขอใบรับรองการทำงาน">ขอใบรับรองการทำงาน</option>
-            <option value="ขอลางาน (ป่วย/กิจ/พักร้อน)">ขอลางาน (ป่วย/กิจ/พักร้อน)</option>
+            <option value="ลาป่วย">ขอลางาน - ลาป่วย</option>
+            <option value="ลากิจ">ขอลางาน - ลากิจ</option>
+            <option value="ลาพักร้อน">ขอลางาน - ลาพักร้อน</option>
             <option value="ขอแก้ไขเวลาเข้า-ออกงาน">ขอแก้ไขเวลาเข้า-ออกงาน</option>
             <option value="เบิกค่าใช้จ่าย / เอกสารอื่นๆ">เบิกค่าใช้จ่าย / เอกสารอื่นๆ</option>
           </select>
         </div>
         <div>
-          <label class="block text-[11px] text-slate-500 mb-1">วันที่ต้องการใช้ / วันที่ลา</label>
+          <label class="block text-[11px] text-slate-500 mb-1">วันที่ต้องการใช้ / วันที่เริ่มลา</label>
           <input type="date" id="reqTargetDate" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-sky-500" />
         </div>
+      </div>
+
+      <!-- จำนวนวันที่ลา (แสดงอัตโนมัติเมื่อเลือกประเภทลา) -->
+      <div id="leaveDaysBox" class="hidden bg-sky-50 border border-sky-100 rounded-xl p-2.5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-sky-800">จำนวนวันที่ต้องการลา (วัน)</p>
+          <p class="text-[10px] text-sky-600">ระบบจะหักวันลาคงเหลืออัตโนมัติเมื่อได้รับอนุมัติ</p>
+        </div>
+        <input type="number" id="reqLeaveDays" step="0.5" min="0.5" max="30" value="1" class="w-20 border border-sky-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-center bg-white" />
       </div>
 
       <div>
@@ -163,7 +227,7 @@
 
     <!-- ประวัติคำขอและเอกสารส่วนตัว -->
     <div class="space-y-2">
-      <h3 class="font-semibold text-slate-700 text-xs px-1">ประวัติคำขอและเอกสารของคุณ</h3>
+      <h3 class="font-semibold text-slate-700 text-xs px-1">ประวัติคำขอและผลการอนุมัติของคุณ</h3>
       <div id="myRequestsList" class="space-y-2"></div>
     </div>
 
@@ -174,39 +238,142 @@
     </div>
   </section>
 
-  <!-- ==================== 2. หน้าผู้อนุมัติ (หัวหน้างาน / ผู้จัดการ อนุมัติลูกทีม) ==================== -->
+  <!-- ==================== 1.5 หน้าสรุปข้อมูลประจำตัว & วันลาคงเหลือ ==================== -->
+  <section id="viewProfile" class="hidden max-w-md mx-auto p-4 space-y-4">
+    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-4">
+      <div class="flex items-center gap-3.5 border-b border-slate-100 pb-4">
+        <img id="profAvatar" src="https://via.placeholder.com/64" class="w-16 h-16 rounded-2xl border-2 border-sky-500 object-cover" />
+        <div>
+          <span id="profEmpCode" class="text-[11px] font-mono bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full font-semibold">รหัส: -</span>
+          <h2 id="profFullName" class="text-base font-bold text-slate-800 mt-1">-</h2>
+          <p id="profDeptPos" class="text-xs text-slate-500">-</p>
+        </div>
+      </div>
+
+      <!-- ข้อมูลประจำตัวพนักงาน -->
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="bg-slate-50 p-3 rounded-xl">
+          <p class="text-[10px] text-slate-400">ระดับสิทธิ์ในระบบ</p>
+          <p id="profRole" class="font-semibold text-slate-700 mt-0.5">-</p>
+        </div>
+        <div class="bg-slate-50 p-3 rounded-xl">
+          <p class="text-[10px] text-slate-400">กะเวลาทำงาน</p>
+          <p id="profShift" class="font-semibold text-slate-700 mt-0.5">-</p>
+        </div>
+        <div class="bg-slate-50 p-3 rounded-xl">
+          <p class="text-[10px] text-slate-400">เบอร์โทรศัพท์</p>
+          <p id="profPhone" class="font-semibold text-slate-700 mt-0.5">-</p>
+        </div>
+        <div class="bg-slate-50 p-3 rounded-xl">
+          <p class="text-[10px] text-slate-400">สถานะพนักงาน</p>
+          <p id="profStatus" class="font-semibold text-emerald-600 mt-0.5">-</p>
+        </div>
+        <div class="col-span-2 bg-slate-50 p-3 rounded-xl">
+          <p class="text-[10px] text-slate-400">หัวหน้างาน / ผู้อนุมัติในสายงาน</p>
+          <p id="profManager" class="font-semibold text-slate-700 mt-0.5">-</p>
+        </div>
+      </div>
+
+      <!-- ตารางสรุปสิทธิ์วันลาคงเหลือประจำปี -->
+      <div class="space-y-2 pt-1">
+        <h3 class="text-xs font-bold text-slate-800">สรุปวันลาคงเหลือประจำปี</h3>
+        <div class="space-y-2 text-xs">
+          <div class="border border-slate-100 rounded-xl p-3 flex justify-between items-center">
+            <div>
+              <p class="font-semibold text-slate-800">ลาป่วย (Sick Leave)</p>
+              <p class="text-[11px] text-slate-400" id="profSickDetail">สิทธิ์ 30 วัน • ใช้ไป 0 วัน</p>
+            </div>
+            <span class="text-sm font-bold text-sky-600" id="profSickRemain">30 วัน</span>
+          </div>
+          <div class="border border-slate-100 rounded-xl p-3 flex justify-between items-center">
+            <div>
+              <p class="font-semibold text-slate-800">ลากิจ (Personal Leave)</p>
+              <p class="text-[11px] text-slate-400" id="profPersonalDetail">สิทธิ์ 6 วัน • ใช้ไป 0 วัน</p>
+            </div>
+            <span class="text-sm font-bold text-amber-600" id="profPersonalRemain">6 วัน</span>
+          </div>
+          <div class="border border-slate-100 rounded-xl p-3 flex justify-between items-center">
+            <div>
+              <p class="font-semibold text-slate-800">ลาพักร้อน (Annual Vacation)</p>
+              <p class="text-[11px] text-slate-400" id="profVacationDetail">สิทธิ์ 6 วัน • ใช้ไป 0 วัน</p>
+            </div>
+            <span class="text-sm font-bold text-emerald-600" id="profVacationRemain">6 วัน</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- สรุปสถิติการทำงานของฉัน -->
+      <div class="grid grid-cols-3 gap-2 pt-1 text-center">
+        <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5">
+          <p class="text-[10px] text-emerald-700">เข้างานทั้งหมด</p>
+          <p id="profStatIn" class="text-base font-bold text-emerald-800 mt-0.5">0 ครั้ง</p>
+        </div>
+        <div class="bg-sky-50 border border-sky-100 rounded-xl p-2.5">
+          <p class="text-[10px] text-sky-700">คำขออนุมัติแล้ว</p>
+          <p id="profStatApproved" class="text-base font-bold text-sky-800 mt-0.5">0 รายการ</p>
+        </div>
+        <div class="bg-amber-50 border border-amber-100 rounded-xl p-2.5">
+          <p class="text-[10px] text-amber-700">รออนุมัติ</p>
+          <p id="profStatPending" class="text-base font-bold text-amber-800 mt-0.5">0 รายการ</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. หน้าผู้อนุมัติ (หัวหน้างานระดับ 2 และ 3) ==================== -->
   <section id="viewApprover" class="hidden max-w-3xl mx-auto p-4 space-y-4">
-    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-      <h2 class="font-bold text-slate-800 text-base">รายการรออนุมัติจากทีมงานของคุณ</h2>
-      <p class="text-xs text-slate-500">แสดงเฉพาะคำขอของพนักงานในสายบังคับบัญชา (หรือทั้งหมดหากคุณเป็นผู้บริหาร/HR)</p>
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="font-bold text-slate-800 text-base">อนุมัติคำขอของทีมงาน</h2>
+          <p id="approverScopeDesc" class="text-xs text-slate-500">ตรวจสอบและกดอนุมัติได้ทันทีในคลิกเดียว</p>
+        </div>
+        <select id="approverFilterStatus" onchange="renderApproverDashboard()" class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs bg-white">
+          <option value="pending">เฉพาะรายการรออนุมัติ</option>
+          <option value="all">แสดงทั้งหมดในสายงาน</option>
+        </select>
+      </div>
     </div>
 
     <div id="approverList" class="space-y-3"></div>
   </section>
 
-  <!-- ==================== 3. หน้าหลังบ้าน HR / Admin (ดูละเอียดทุกอย่าง + แก้ไขง่าย) ==================== -->
-  <section id="viewAdmin" class="hidden max-w-4xl mx-auto p-4 space-y-4">
-    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex flex-wrap justify-between items-center gap-2">
-      <div class="flex gap-1.5">
-        <button onclick="switchAdminSubTab('requests')" id="subTabReq" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white">คำขอเอกสารทั้งหมด</button>
-        <button onclick="switchAdminSubTab('employees')" id="subTabEmp" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600">จัดการพนักงาน & ลำดับชั้น</button>
-        <button onclick="switchAdminSubTab('attendance')" id="subTabAtt" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600">ประวัติลงเวลาทั้งหมด</button>
-      </div>
-      <input type="text" id="adminSearchInput" onkeyup="renderAdminPanels()" placeholder="ค้นหาชื่อ, รหัส, แผนก..." class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs w-full sm:w-56 focus:outline-none focus:border-sky-500" />
-    </div>
-
-    <div class="grid grid-cols-3 gap-2.5">
+  <!-- ==================== 3. หน้าหลังบ้าน HR / Admin (ทำงานง่าย จบในหน้าเดียว) ==================== -->
+  <section id="viewAdmin" class="hidden max-w-5xl mx-auto p-4 space-y-4">
+    <!-- แถบสถิติ + ค้นหา + ดาวน์โหลดรายงาน -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
       <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
         <p class="text-[11px] text-slate-500">พนักงานทั้งหมด</p>
         <p id="statTotalEmp" class="text-xl font-bold text-slate-800 mt-0.5">0</p>
       </div>
       <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
-        <p class="text-[11px] text-slate-500">คำขอรออนุมัติ</p>
+        <p class="text-[11px] text-slate-500">รออนุมัติทั้งหมด</p>
         <p id="statPendingReq" class="text-xl font-bold text-amber-600 mt-0.5">0</p>
       </div>
       <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
-        <p class="text-[11px] text-slate-500">ลงเวลาวันนี้</p>
+        <p class="text-[11px] text-slate-500">ลงเวลาเข้างานวันนี้</p>
         <p id="statTodayAtt" class="text-xl font-bold text-emerald-600 mt-0.5">0</p>
+      </div>
+      <button onclick="exportSummaryCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white p-3.5 rounded-2xl shadow-sm flex flex-col justify-center items-center text-center transition">
+        <span class="text-xs font-bold">ส่งออกไฟล์ Excel / CSV</span>
+        <span class="text-[10px] text-emerald-100 mt-0.5">สรุปพนักงาน & วันลา</span>
+      </button>
+    </div>
+
+    <!-- เมนูย่อยหลังบ้าน + ตัวกรองด่วน -->
+    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex flex-wrap justify-between items-center gap-2">
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="switchAdminSubTab('requests')" id="subTabReq" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white">1. จัดการคำขอ & อนุมัติ</button>
+        <button onclick="switchAdminSubTab('employees')" id="subTabEmp" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600">2. พนักงาน สิทธิ์ & วันลา</button>
+        <button onclick="switchAdminSubTab('attendance')" id="subTabAtt" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600">3. ประวัติลงเวลา</button>
+      </div>
+      <div class="flex gap-2 w-full sm:w-auto">
+        <select id="adminStatusFilter" onchange="renderAdminPanels()" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs bg-white">
+          <option value="all">ทุกสถานะ</option>
+          <option value="pending">เฉพาะรออนุมัติ</option>
+          <option value="approved">อนุมัติแล้ว</option>
+        </select>
+        <input type="text" id="adminSearchInput" onkeyup="renderAdminPanels()" placeholder="ค้นหาชื่อ, รหัส, แผนก..." class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs flex-1 sm:w-48 focus:outline-none focus:border-sky-500" />
       </div>
     </div>
 
@@ -215,10 +382,10 @@
     <div id="adminSubAttendance" class="hidden space-y-2.5"></div>
   </section>
 
-  <!-- ==================== Modal แก้ไขข้อมูลพนักงาน & ลำดับชั้น (HR) ==================== -->
+  <!-- ==================== Modal แก้ไขข้อมูลพนักงาน สิทธิ์ และวันลาคงเหลือ (HR) ==================== -->
   <div id="modalEditEmp" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
-      <h3 class="font-bold text-slate-800 text-base">แก้ไขข้อมูลพนักงาน & ลำดับชั้น</h3>
+      <h3 class="font-bold text-slate-800 text-base">แก้ไขข้อมูลพนักงาน สิทธิ์ & โควตาวันลา</h3>
       <input type="hidden" id="editEmpId" />
       <div class="grid grid-cols-2 gap-2.5">
         <div>
@@ -248,33 +415,52 @@
         <label class="block text-[11px] text-slate-500 mb-1">ระดับสิทธิ์ในระบบ (Role Level)</label>
         <select id="editEmpRole" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white">
           <option value="1">ระดับ 1: พนักงานทั่วไป (Employee)</option>
-          <option value="2">ระดับ 2: หัวหน้างาน / ผู้อนุมัติ (Supervisor)</option>
-          <option value="3">ระดับ 3: ผู้จัดการ / ผู้อำนวยการ (Manager)</option>
-          <option value="9">ระดับ 9: HR / ผู้ดูแลระบบสูงสุด (Admin)</option>
+          <option value="2">ระดับ 2: หัวหน้างาน (เห็นเฉพาะลูกทีมตรง)</option>
+          <option value="3">ระดับ 3: ผู้จัดการฝ่าย (เห็นลูกทีม + ลูกทีมของหัวหน้าใต้สังกัด)</option>
+          <option value="9">ระดับ 9: HR / Admin สูงสุด (เห็นและจัดการทั้งหมด)</option>
         </select>
       </div>
       <div>
         <label class="block text-[11px] text-slate-500 mb-1">หัวหน้างานผู้อนุมัติโดยตรง (Manager)</label>
         <select id="editEmpManager" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white">
-          <option value="">-- ไม่มีหัวหน้าโดยตรง --</option>
+          <option value="">-- ไม่มีหัวหน้าโดยตรง (ส่งตรง HR) --</option>
         </select>
       </div>
+
+      <!-- กำหนดวันลาคงเหลือ -->
+      <div class="bg-slate-50 p-3 rounded-xl space-y-2">
+        <p class="text-[11px] font-semibold text-slate-700">วันลาคงเหลือของพนักงาน (วัน)</p>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">ลาป่วยคงเหลือ</label>
+            <input type="number" step="0.5" id="editLeaveSick" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-center font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">ลากิจคงเหลือ</label>
+            <input type="number" step="0.5" id="editLeavePersonal" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-center font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-1">พักร้อนคงเหลือ</label>
+            <input type="number" step="0.5" id="editLeaveVacation" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white text-center font-semibold" />
+          </div>
+        </div>
+      </div>
+
       <div>
         <label class="block text-[11px] text-slate-500 mb-1">สถานะการทำงาน</label>
         <select id="editEmpStatus" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white">
           <option value="Active">ทำงานอยู่ (Active)</option>
-          <option value="Pending">รออนุมัติสิทธิ์ (Pending)</option>
           <option value="Inactive">พ้นสภาพ (Inactive)</option>
         </select>
       </div>
       <div class="flex gap-2 pt-2">
         <button onclick="closeModal('modalEditEmp')" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-xl text-xs font-medium">ยกเลิก</button>
-        <button onclick="saveEmployeeEdit()" class="flex-1 bg-sky-600 text-white py-2 rounded-xl text-xs font-medium">บันทึกข้อมูลพนักงาน</button>
+        <button onclick="saveEmployeeEdit()" class="flex-1 bg-sky-600 text-white py-2 rounded-xl text-xs font-medium">บันทึกข้อมูล</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== Modal อนุมัติ / แก้ไขคำขอ & อัปโหลดเอกสารตอบกลับ ==================== -->
+  <!-- ==================== Modal อนุมัติ / แนบเอกสารตอบกลับ ==================== -->
   <div id="modalEditReq" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
       <h3 class="font-bold text-slate-800 text-base">พิจารณาอนุมัติ / แนบเอกสารส่งกลับ</h3>
@@ -289,7 +475,7 @@
         <select id="editReqStatus" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white">
           <option value="รออนุมัติจากหัวหน้า">รออนุมัติจากหัวหน้า</option>
           <option value="หัวหน้าอนุมัติแล้ว (รอ HR)">หัวหน้าอนุมัติแล้ว (รอ HR)</option>
-          <option value="อนุมัติเรียบร้อย">อนุมัติเรียบร้อย</option>
+          <option value="อนุมัติเรียบร้อย">อนุมัติเรียบร้อย (หักวันลาอัตโนมัติถ้าเป็นการลา)</option>
           <option value="ไม่อนุมัติ">ไม่อนุมัติ</option>
         </select>
       </div>
@@ -355,40 +541,68 @@
       if (clockEl) clockEl.innerText = now.toLocaleTimeString("th-TH");
     }, 1000);
 
-    // สร้างรหัสพนักงานอัตโนมัติ รูปแบบ: ปี (YYYY) + เลข 3 หลัก (001 - 999) เช่น 2026001
+    // ตรวจสอบสิทธิ์การมองเห็นคำขอตามลำดับชั้น (ระดับ 2 และ ระดับ 3)
+    function canApproveRequest(req) {
+      if (!currentEmployee) return false;
+      const myId = currentEmployee.line_user_id;
+      const level = Number(currentEmployee.role_level || 1);
+
+      // ระดับ 9 (HR / Admin): เห็นทั้งหมด
+      if (level >= 9) return true;
+
+      // ระดับ 2 (หัวหน้างาน): เห็นเฉพาะลูกทีมที่ระบุเราเป็น manager_line_id โดยตรง
+      if (level === 2) {
+        return req.manager_line_id === myId;
+      }
+
+      // ระดับ 3 (ผู้จัดการ / ผู้อำนวยการ): เห็นลูกทีมตรง + ลูกทีมของหัวหน้างานระดับ 2 ที่ขึ้นตรงกับเรา (2 ชั้น)
+      if (level === 3) {
+        if (req.manager_line_id === myId) return true;
+        const directSubManagerIds = allEmployees
+          .filter(e => e.manager_line_id === myId && Number(e.role_level) >= 2)
+          .map(e => e.line_user_id);
+        return directSubManagerIds.includes(req.manager_line_id);
+      }
+
+      return false;
+    }
+
+    // สร้างรหัสพนักงานอัตโนมัติ: ปี (YYYY) + เลข 3 หลัก (001-999)
     function generateNextEmpCode(existingEmployees = []) {
       const year = String(new Date().getFullYear());
       let maxSeq = 0;
-
       for (const emp of existingEmployees) {
         const code = String(emp.emp_code || "").trim();
         if (code.startsWith(year)) {
           const suffix = code.slice(year.length);
           if (/^\d{3,}$/.test(suffix)) {
             const num = parseInt(suffix, 10);
-            if (!Number.isNaN(num) && num > maxSeq) {
-              maxSeq = num;
-            }
+            if (!Number.isNaN(num) && num > maxSeq) maxSeq = num;
           }
         }
       }
-
       const nextSeq = maxSeq + 1;
-      if (nextSeq > 999) {
-        throw new Error(`รหัสพนักงานของปี ${year} ครบ 999 แล้ว`);
-      }
-
+      if (nextSeq > 999) throw new Error(`รหัสพนักงานของปี ${year} ครบ 999 แล้ว`);
       return `${year}${String(nextSeq).padStart(3, "0")}`;
+    }
+
+    function toggleLeaveDaysInput() {
+      const val = document.getElementById("reqType").value;
+      const isLeave = ["ลาป่วย", "ลากิจ", "ลาพักร้อน"].includes(val);
+      document.getElementById("leaveDaysBox").classList.toggle("hidden", !isLeave);
     }
 
     function applyUrlShortcut() {
       const params = new URLSearchParams(window.location.search);
-      const section = params.get("section"); // 'attendance' หรือ 'request'
-      const type = params.get("type");       // 'leave' หรือ 'doc'
+      const section = params.get("section");
+      const type = params.get("type");
 
       if (type === "leave") {
         const reqTypeEl = document.getElementById("reqType");
-        if (reqTypeEl) reqTypeEl.value = "ขอลางาน (ป่วย/กิจ/พักร้อน)";
+        if (reqTypeEl) {
+          reqTypeEl.value = "ลาป่วย";
+          toggleLeaveDaysInput();
+        }
       } else if (type === "doc") {
         const reqTypeEl = document.getElementById("reqType");
         if (reqTypeEl) reqTypeEl.value = "ขอหนังสือรับรองเงินเดือน";
@@ -419,6 +633,7 @@
         };
 
         document.getElementById("navAvatar").src = lineProfile.pictureUrl;
+        document.getElementById("profAvatar").src = lineProfile.pictureUrl;
         await refreshAllData();
       } catch (err) {
         console.error(err);
@@ -429,7 +644,7 @@
     async function refreshAllData() {
       const { data: emps, error: empErr } = await db.from("employees").select("*").order("role_level", { ascending: false });
       if (empErr) {
-        alert("ยังไม่ได้สร้างตารางใน Supabase กรุณารันคำสั่ง SQL ก่อนครับ: " + empErr.message);
+        alert("กรุณารันคำสั่ง SQL อัปเดตตารางใน Supabase ก่อนครับ: " + empErr.message);
         return;
       }
       allEmployees = emps || [];
@@ -462,13 +677,15 @@
 
       const [{ data: reqs }, { data: atts }] = await Promise.all([
         db.from("doc_requests").select("*").order("id", { ascending: false }),
-        db.from("attendance_logs").select("*").order("id", { ascending: false }).limit(200)
+        db.from("attendance_logs").select("*").order("id", { ascending: false }).limit(300)
       ]);
 
       allRequests = reqs || [];
       allAttendance = atts || [];
 
+      buildNotificationsAndBadges();
       renderEmployeeDashboard();
+      renderProfileSummary();
       if (currentEmployee.role_level >= 2) renderApproverDashboard();
       if (currentEmployee.role_level >= 9) renderAdminPanels();
 
@@ -477,6 +694,99 @@
         applyUrlShortcut();
         window.hasInitializedView = true;
       }
+    }
+
+    // ระบบแจ้งเตือนในแอป (แจ้งเตือนเมื่อมีคำขอใหม่ + แจ้งเตือนเมื่ออนุมัติ/ไม่อนุมัติ)
+    function buildNotificationsAndBadges() {
+      const notifications = [];
+
+      // 1. แจ้งเตือนคำขอที่รอเราอนุมัติ (สำหรับหัวหน้า 2, 3 และ HR)
+      const pendingForMe = allRequests.filter(r => r.status.includes("รอ") && canApproveRequest(r) && r.line_user_id !== currentEmployee.line_user_id);
+      pendingForMe.forEach(r => {
+        notifications.push({
+          type: "pending",
+          title: `คำขอรออนุมัติจาก ${r.full_name}`,
+          desc: `${r.req_type} (${r.status})`,
+          time: r.created_at_text || "",
+          action: () => switchMainView(currentEmployee.role_level >= 9 ? "admin" : "approver")
+        });
+      });
+
+      // 2. แจ้งเตือนผลการอนุมัติคำขอของเราเอง
+      const myUpdatedReqs = allRequests.filter(r => r.line_user_id === currentEmployee.line_user_id && !r.status.includes("รออนุมัติจากหัวหน้า")).slice(0, 5);
+      myUpdatedReqs.forEach(r => {
+        notifications.push({
+          type: "status",
+          title: `อัปเดตสถานะ: ${r.req_type}`,
+          desc: `สถานะล่าสุด: ${r.status}${r.approved_by ? ` โดย ${r.approved_by}` : ""}`,
+          time: r.created_at_text || "",
+          action: () => switchMainView("employee")
+        });
+      });
+
+      // อัปเดตตัวเลข Badge บนปุ่ม
+      const notiBadge = document.getElementById("notiBadgeCount");
+      if (notifications.length > 0) {
+        notiBadge.innerText = notifications.length;
+        notiBadge.classList.remove("hidden");
+      } else {
+        notiBadge.classList.add("hidden");
+      }
+
+      const appBadge = document.getElementById("appBadgeCount");
+      if (pendingForMe.length > 0 && currentEmployee.role_level >= 2) {
+        appBadge.innerText = pendingForMe.length;
+        appBadge.classList.remove("hidden");
+      } else {
+        appBadge.classList.add("hidden");
+      }
+
+      const totalPendingAll = allRequests.filter(r => r.status.includes("รอ")).length;
+      const admBadge = document.getElementById("admBadgeCount");
+      if (totalPendingAll > 0 && currentEmployee.role_level >= 9) {
+        admBadge.innerText = totalPendingAll;
+        admBadge.classList.remove("hidden");
+      } else {
+        admBadge.classList.add("hidden");
+      }
+
+      // แถบแจ้งเตือนด่วนด้านบนหน้าพนักงาน
+      const banner = document.getElementById("empAlertBanner");
+      const bannerText = document.getElementById("empAlertText");
+      const bannerBtn = document.getElementById("empAlertBtn");
+      if (pendingForMe.length > 0) {
+        banner.classList.remove("hidden");
+        bannerText.innerText = `คุณมีคำขอของทีมงานรออนุมัติ ${pendingForMe.length} รายการ`;
+        bannerBtn.classList.remove("hidden");
+      } else if (myUpdatedReqs.length > 0) {
+        banner.classList.remove("hidden");
+        bannerText.innerText = `ล่าสุด: "${myUpdatedReqs[0].req_type}" -> ${myUpdatedReqs[0].status}`;
+        bannerBtn.classList.add("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      // วาดรายการในศูนย์แจ้งเตือน
+      const listEl = document.getElementById("notiList");
+      listEl.innerHTML = notifications.length === 0
+        ? `<p class="text-center text-slate-400 py-3">ไม่มีการแจ้งเตือนใหม่</p>`
+        : notifications.map((n, idx) => `
+          <div onclick="handleNotiClick(${idx})" class="p-2.5 rounded-xl border ${n.type === 'pending' ? 'bg-amber-50/70 border-amber-200' : 'bg-sky-50/70 border-sky-200'} cursor-pointer hover:opacity-90">
+            <p class="font-semibold text-slate-800">${n.title}</p>
+            <p class="text-slate-600 mt-0.5">${n.desc}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${n.time}</p>
+          </div>
+        `).join("");
+      window._notiActions = notifications.map(n => n.action);
+    }
+
+    function handleNotiClick(idx) {
+      toggleNotificationDrawer();
+      if (window._notiActions && window._notiActions[idx]) window._notiActions[idx]();
+    }
+
+    function toggleNotificationDrawer() {
+      document.getElementById("notiDrawer").classList.toggle("hidden");
     }
 
     async function submitRegistration() {
@@ -497,8 +807,6 @@
       try {
         const { data: latestEmps } = await db.from("employees").select("emp_code");
         const emp_code = generateNextEmpCode(latestEmps || allEmployees);
-        document.getElementById("regEmpCode").value = emp_code;
-
         const isFirstUser = (latestEmps || allEmployees).length === 0;
 
         const { error } = await db.from("employees").insert([{
@@ -512,12 +820,15 @@
           manager_line_id: manager_line_id || null,
           role_level: isFirstUser ? 9 : 1,
           shift_time: "08:00-17:00",
+          leave_sick: 30,
+          leave_personal: 6,
+          leave_vacation: 6,
           status: "Active"
         }]);
 
         if (error) throw error;
         if (isFirstUser) {
-          alert(`ลงทะเบียนสำเร็จ! รหัสพนักงานของคุณคือ ${emp_code} และเนื่องจากคุณเป็นผู้ใช้งานคนแรก ระบบได้กำหนดสิทธิ์ HR / Admin สูงสุดให้คุณอัตโนมัติ`);
+          alert(`ลงทะเบียนสำเร็จ! รหัสพนักงานของคุณคือ ${emp_code} และได้รับสิทธิ์ HR / Admin สูงสุดอัตโนมัติ`);
         }
         await refreshAllData();
       } catch (err) {
@@ -532,10 +843,16 @@
       document.getElementById("empCardCode").innerText = `รหัสพนักงาน: ${currentEmployee.emp_code}`;
       document.getElementById("empCardName").innerText = currentEmployee.full_name;
       document.getElementById("empCardDeptPos").innerText = `${currentEmployee.department} | ${currentEmployee.position}`;
-      document.getElementById("empCardShift").innerText = `กะ ${currentEmployee.shift_time || "08:00-17:00"}`;
+
+      const sickRem = currentEmployee.leave_sick ?? 30;
+      const persRem = currentEmployee.leave_personal ?? 6;
+      const vacRem = currentEmployee.leave_vacation ?? 6;
+      document.getElementById("miniLeaveSick").innerText = `${sickRem} วัน`;
+      document.getElementById("miniLeavePersonal").innerText = `${persRem} วัน`;
+      document.getElementById("miniLeaveVacation").innerText = `${vacRem} วัน`;
 
       const mgr = allEmployees.find(e => e.line_user_id === currentEmployee.manager_line_id);
-      document.getElementById("empCardManager").innerText = mgr ? `${mgr.full_name} (${mgr.position})` : "ฝ่ายบุคคล (HR)";
+      document.getElementById("empCardManager").innerText = mgr ? `${mgr.full_name}` : "ฝ่ายบุคคล (HR)";
 
       const todayKey = new Date().toISOString().slice(0, 10);
       const myAtt = allAttendance.filter(a => a.line_user_id === currentEmployee.line_user_id);
@@ -552,10 +869,11 @@
         : myReqs.map(r => `
           <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-100 space-y-1">
             <div class="flex justify-between items-center">
-              <span class="text-xs font-semibold text-slate-800">${r.req_type}</span>
+              <span class="text-xs font-semibold text-slate-800">${r.req_type} ${r.leave_days ? `(${r.leave_days} วัน)` : ""}</span>
               <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${getStatusStyle(r.status)}">${r.status}</span>
             </div>
             <p class="text-xs text-slate-600">${r.detail || "-"}</p>
+            ${r.approved_by ? `<p class="text-[10px] text-slate-500">ดำเนินการโดย: <strong>${r.approved_by}</strong></p>` : ""}
             ${r.approver_remark ? `<p class="text-[11px] text-sky-700 bg-sky-50 px-2.5 py-1 rounded-lg">หมายเหตุ: ${r.approver_remark}</p>` : ""}
             <div class="flex flex-wrap gap-3 pt-1 text-[11px]">
               ${r.attachment_url ? `<a href="${r.attachment_url}" target="_blank" class="text-slate-500 underline">ไฟล์ที่แนบไป</a>` : ""}
@@ -576,6 +894,46 @@
           <span class="font-mono font-semibold text-slate-700">${a.clock_time}</span>
         </div>
       `).join("") || `<div class="bg-white rounded-xl p-4 text-center text-xs text-slate-400">ยังไม่มีประวัติการลงเวลา</div>`;
+    }
+
+    // วาดหน้าสรุปข้อมูลประจำตัว & วันลาคงเหลือ
+    function renderProfileSummary() {
+      document.getElementById("profEmpCode").innerText = `รหัสพนักงาน: ${currentEmployee.emp_code}`;
+      document.getElementById("profFullName").innerText = currentEmployee.full_name;
+      document.getElementById("profDeptPos").innerText = `${currentEmployee.department} • ${currentEmployee.position}`;
+      document.getElementById("profRole").innerText = getRoleTitle(currentEmployee.role_level);
+      document.getElementById("profShift").innerText = currentEmployee.shift_time || "08:00-17:00";
+      document.getElementById("profPhone").innerText = currentEmployee.phone || "-";
+      document.getElementById("profStatus").innerText = currentEmployee.status || "Active";
+
+      const mgr = allEmployees.find(e => e.line_user_id === currentEmployee.manager_line_id);
+      document.getElementById("profManager").innerText = mgr ? `${mgr.full_name} (${mgr.position})` : "ฝ่ายบุคคล (HR) โดยตรง";
+
+      const myReqs = allRequests.filter(r => r.line_user_id === currentEmployee.line_user_id);
+      const usedSick = myReqs.filter(r => r.req_type === "ลาป่วย" && r.status === "อนุมัติเรียบร้อย").reduce((s, r) => s + Number(r.leave_days || 1), 0);
+      const usedPers = myReqs.filter(r => r.req_type === "ลากิจ" && r.status === "อนุมัติเรียบร้อย").reduce((s, r) => s + Number(r.leave_days || 1), 0);
+      const usedVac = myReqs.filter(r => r.req_type === "ลาพักร้อน" && r.status === "อนุมัติเรียบร้อย").reduce((s, r) => s + Number(r.leave_days || 1), 0);
+
+      const sickRem = currentEmployee.leave_sick ?? 30;
+      const persRem = currentEmployee.leave_personal ?? 6;
+      const vacRem = currentEmployee.leave_vacation ?? 6;
+
+      document.getElementById("profSickDetail").innerText = `ใช้ไปแล้ว ${usedSick} วัน ในปีนี้`;
+      document.getElementById("profSickRemain").innerText = `${sickRem} วัน`;
+
+      document.getElementById("profPersonalDetail").innerText = `ใช้ไปแล้ว ${usedPers} วัน ในปีนี้`;
+      document.getElementById("profPersonalRemain").innerText = `${persRem} วัน`;
+
+      document.getElementById("profVacationDetail").innerText = `ใช้ไปแล้ว ${usedVac} วัน ในปีนี้`;
+      document.getElementById("profVacationRemain").innerText = `${vacRem} วัน`;
+
+      const myAttIn = allAttendance.filter(a => a.line_user_id === currentEmployee.line_user_id && a.action_type === "เข้างาน").length;
+      const approvedCount = myReqs.filter(r => r.status === "อนุมัติเรียบร้อย").length;
+      const pendingCount = myReqs.filter(r => r.status.includes("รอ")).length;
+
+      document.getElementById("profStatIn").innerText = `${myAttIn} ครั้ง`;
+      document.getElementById("profStatApproved").innerText = `${approvedCount} รายการ`;
+      document.getElementById("profStatPending").innerText = `${pendingCount} รายการ`;
     }
 
     async function clockAction(type) {
@@ -612,6 +970,8 @@
       const target_date = document.getElementById("reqTargetDate").value;
       const detail = document.getElementById("reqDetail").value.trim();
       const fileInput = document.getElementById("reqFile");
+      const isLeave = ["ลาป่วย", "ลากิจ", "ลาพักร้อน"].includes(req_type);
+      const leave_days = isLeave ? Number(document.getElementById("reqLeaveDays").value || 1) : 0;
 
       if (!detail) return alert("กรุณาระบุเหตุผลหรือรายละเอียดคำขอ");
 
@@ -632,6 +992,7 @@
           department: currentEmployee.department,
           manager_line_id: currentEmployee.manager_line_id,
           req_type,
+          leave_days,
           target_date: target_date || null,
           detail,
           attachment_url,
@@ -642,6 +1003,7 @@
         if (error) throw error;
         document.getElementById("reqDetail").value = "";
         fileInput.value = "";
+        alert("ส่งคำขอเรียบร้อยแล้ว ระบบจะแจ้งเตือนไปยังหัวหน้างานและ HR ทันที");
         await refreshAllData();
       } catch (err) {
         alert("ส่งคำขอไม่สำเร็จ: " + err.message);
@@ -652,48 +1014,110 @@
     }
 
     function renderApproverDashboard() {
+      const level = Number(currentEmployee.role_level || 1);
+      document.getElementById("approverScopeDesc").innerText = level === 2
+        ? "สิทธิ์ระดับ 2 (หัวหน้างาน): แสดงคำขอของลูกทีมที่ขึ้นตรงกับคุณเท่านั้น"
+        : "สิทธิ์ระดับ 3 (ผู้จัดการ): แสดงคำขอของลูกทีมตรงและทีมย่อยใต้สังกัดของคุณ";
+
+      const filterMode = document.getElementById("approverFilterStatus").value;
       const teamReqs = allRequests.filter(r => {
-        if (currentEmployee.role_level >= 3) return true;
-        return r.manager_line_id === currentEmployee.line_user_id;
+        if (!canApproveRequest(r)) return false;
+        if (filterMode === "pending") return r.status.includes("รอ");
+        return true;
       });
 
       const container = document.getElementById("approverList");
       if (teamReqs.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">ไม่มีคำขอจากลูกทีมในสายบังคับบัญชาของคุณ</div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">ไม่มีรายการคำขอในเงื่อนไขนี้</div>`;
         return;
       }
 
       container.innerHTML = teamReqs.map(r => `
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-col sm:flex-row justify-between gap-3">
           <div class="space-y-1">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">${r.full_name} (${r.emp_code})</span>
               <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${getStatusStyle(r.status)}">${r.status}</span>
             </div>
-            <h4 class="font-semibold text-slate-800 text-sm">${r.req_type} ${r.target_date ? `(วันที่ ${r.target_date})` : ""}</h4>
+            <h4 class="font-semibold text-slate-800 text-sm">${r.req_type} ${r.leave_days ? `(${r.leave_days} วัน)` : ""} ${r.target_date ? `• วันที่ ${r.target_date}` : ""}</h4>
             <p class="text-xs text-slate-600">${r.detail}</p>
             ${r.attachment_url ? `<a href="${r.attachment_url}" target="_blank" class="inline-block text-xs text-blue-600 underline">เปิดดูไฟล์แนบ</a>` : ""}
           </div>
-          <div class="flex sm:flex-col justify-end gap-1.5">
-            <button onclick="openApproveModal(${r.id})" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-xl">พิจารณา / อนุมัติ</button>
+          <div class="flex sm:flex-col justify-end gap-1.5 shrink-0">
+            <button onclick="quickApprove(${r.id}, true)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-xl">อนุมัติด่วน</button>
+            <button onclick="quickApprove(${r.id}, false)" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium rounded-xl">ไม่อนุมัติ</button>
+            <button onclick="openApproveModal(${r.id})" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-xl">ใส่หมายเหตุ</button>
           </div>
         </div>
       `).join("");
     }
 
+    // ปุ่มอนุมัติด่วน 1 คลิก (สำหรับทั้งหัวหน้างานและหลังบ้าน HR)
+    async function quickApprove(id, isApproved) {
+      const req = allRequests.find(r => r.id === id);
+      if (!req) return;
+
+      let nextStatus = "ไม่อนุมัติ";
+      if (isApproved) {
+        // หากเป็น HR (ระดับ 9) อนุมัติจบเป็น "อนุมัติเรียบร้อย" ทันที แต่ถ้าหัวหน้างานอนุมัติจะส่งต่อให้ HR
+        nextStatus = Number(currentEmployee.role_level) >= 9 ? "อนุมัติเรียบร้อย" : "หัวหน้าอนุมัติแล้ว (รอ HR)";
+      }
+
+      if (!confirm(`ยืนยันเปลี่ยนสถานะคำขอของ ${req.full_name} เป็น "${nextStatus}" ใช่หรือไม่?`)) return;
+
+      const { error } = await db.from("doc_requests").update({
+        status: nextStatus,
+        approved_by: currentEmployee.full_name
+      }).eq("id", id);
+
+      if (error) return alert("บันทึกไม่สำเร็จ: " + error.message);
+
+      // หักวันลาคงเหลืออัตโนมัติเมื่อ HR อนุมัติเรียบร้อย
+      if (nextStatus === "อนุมัติเรียบร้อย" && req.status !== "อนุมัติเรียบร้อย") {
+        await deductLeaveBalanceIfNeeded(req);
+      }
+
+      await refreshAllData();
+    }
+
+    // หักโควตาวันลาคงเหลือของพนักงานอัตโนมัติเมื่ออนุมัติลา
+    async function deductLeaveBalanceIfNeeded(req) {
+      const days = Number(req.leave_days || 0);
+      if (days <= 0) return;
+
+      const emp = allEmployees.find(e => e.line_user_id === req.line_user_id);
+      if (!emp) return;
+
+      const updates = {};
+      if (req.req_type === "ลาป่วย") updates.leave_sick = Math.max(0, Number(emp.leave_sick ?? 30) - days);
+      else if (req.req_type === "ลากิจ") updates.leave_personal = Math.max(0, Number(emp.leave_personal ?? 6) - days);
+      else if (req.req_type === "ลาพักร้อน") updates.leave_vacation = Math.max(0, Number(emp.leave_vacation ?? 6) - days);
+
+      if (Object.keys(updates).length > 0) {
+        await db.from("employees").update(updates).eq("id", emp.id);
+      }
+    }
+
     function renderAdminPanels() {
       const kw = document.getElementById("adminSearchInput").value.toLowerCase();
+      const statusFilter = document.getElementById("adminStatusFilter").value;
       const todayKey = new Date().toISOString().slice(0, 10);
 
       document.getElementById("statTotalEmp").innerText = allEmployees.length;
       document.getElementById("statPendingReq").innerText = allRequests.filter(r => r.status.includes("รอ")).length;
       document.getElementById("statTodayAtt").innerText = allAttendance.filter(a => a.work_date === todayKey && a.action_type === "เข้างาน").length;
 
-      const filteredReqs = allRequests.filter(r =>
-        (r.full_name || "").toLowerCase().includes(kw) ||
-        (r.emp_code || "").toLowerCase().includes(kw) ||
-        (r.req_type || "").toLowerCase().includes(kw)
-      );
+      // 1. คำขอเอกสารทั้งหมด (มีปุ่มอนุมัติด่วน 1 คลิก + แนบเอกสาร)
+      const filteredReqs = allRequests.filter(r => {
+        const matchKw = (r.full_name || "").toLowerCase().includes(kw) ||
+          (r.emp_code || "").toLowerCase().includes(kw) ||
+          (r.req_type || "").toLowerCase().includes(kw);
+        if (!matchKw) return false;
+        if (statusFilter === "pending") return r.status.includes("รอ");
+        if (statusFilter === "approved") return r.status === "อนุมัติเรียบร้อย";
+        return true;
+      });
+
       document.getElementById("adminSubRequests").innerHTML = filteredReqs.map(r => `
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-col sm:flex-row justify-between gap-3">
           <div class="space-y-1">
@@ -702,19 +1126,21 @@
               <span class="text-[11px] text-slate-500">แผนก ${r.department}</span>
               <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${getStatusStyle(r.status)}">${r.status}</span>
             </div>
-            <p class="text-xs font-semibold text-sky-700">${r.req_type}</p>
+            <p class="text-xs font-semibold text-sky-700">${r.req_type} ${r.leave_days ? `(${r.leave_days} วัน)` : ""} ${r.target_date ? `• วันที่ ${r.target_date}` : ""}</p>
             <p class="text-xs text-slate-600">${r.detail}</p>
             <div class="flex gap-3 text-[11px] pt-1">
               ${r.attachment_url ? `<a href="${r.attachment_url}" target="_blank" class="text-blue-600 underline">ไฟล์พนักงานแนบ</a>` : ""}
               ${r.reply_file_url ? `<a href="${r.reply_file_url}" target="_blank" class="text-emerald-600 underline">ไฟล์เอกสารที่ส่งกลับ</a>` : ""}
             </div>
           </div>
-          <div class="flex sm:flex-col justify-end">
-            <button onclick="openApproveModal(${r.id})" class="px-3.5 py-2 bg-slate-900 text-white text-xs rounded-xl hover:bg-slate-700">จัดการ / อัปโหลดเอกสาร</button>
+          <div class="flex sm:flex-col justify-end gap-1.5 shrink-0">
+            <button onclick="quickApprove(${r.id}, true)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-xl">อนุมัติทันที</button>
+            <button onclick="openApproveModal(${r.id})" class="px-3 py-1.5 bg-slate-900 text-white text-xs rounded-xl hover:bg-slate-700">แนบไฟล์ / หมายเหตุ</button>
           </div>
         </div>
       `).join("") || `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-400">ไม่พบข้อมูลคำขอ</div>`;
 
+      // 2. พนักงาน & เปลี่ยนสิทธิ์ด่วนบนการ์ดได้เลย
       const filteredEmps = allEmployees.filter(e =>
         (e.full_name || "").toLowerCase().includes(kw) ||
         (e.emp_code || "").toLowerCase().includes(kw) ||
@@ -725,21 +1151,28 @@
         return `
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-col sm:flex-row justify-between gap-3">
             <div class="space-y-1">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-bold text-slate-800">${e.full_name}</span>
                 <span class="text-[11px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-mono">${e.emp_code}</span>
                 <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">${getRoleTitle(e.role_level)}</span>
               </div>
-              <p class="text-xs text-slate-600">แผนก: ${e.department} | ตำแหน่ง: ${e.position} | กะ: ${e.shift_time || "08:00-17:00"}</p>
-              <p class="text-[11px] text-slate-500">หัวหน้าผู้อนุมัติ: <strong>${mgr ? mgr.full_name : "ยังไม่กำหนด (ส่งตรง HR)"}</strong></p>
+              <p class="text-xs text-slate-600">แผนก: ${e.department} | ตำแหน่ง: ${e.position} | หัวหน้า: <strong>${mgr ? mgr.full_name : "HR"}</strong></p>
+              <p class="text-[11px] text-slate-500">วันลาคงเหลือ: ป่วย <strong>${e.leave_sick ?? 30}</strong> • กิจ <strong>${e.leave_personal ?? 6}</strong> • พักร้อน <strong>${e.leave_vacation ?? 6}</strong> วัน</p>
             </div>
-            <div class="flex sm:flex-col justify-end">
-              <button onclick="openEditEmpModal(${e.id})" class="px-3.5 py-2 bg-sky-600 text-white text-xs rounded-xl hover:bg-sky-700">แก้ไขข้อมูล / ตั้งหัวหน้า</button>
+            <div class="flex sm:flex-col justify-end gap-1.5 shrink-0">
+              <select onchange="quickChangeRole(${e.id}, this.value)" class="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs bg-slate-50 font-medium">
+                <option value="1" ${Number(e.role_level) === 1 ? "selected" : ""}>สิทธิ์: พนักงาน (1)</option>
+                <option value="2" ${Number(e.role_level) === 2 ? "selected" : ""}>สิทธิ์: หัวหน้างาน (2)</option>
+                <option value="3" ${Number(e.role_level) === 3 ? "selected" : ""}>สิทธิ์: ผู้จัดการ (3)</option>
+                <option value="9" ${Number(e.role_level) === 9 ? "selected" : ""}>สิทธิ์: HR/Admin (9)</option>
+              </select>
+              <button onclick="openEditEmpModal(${e.id})" class="px-3 py-1.5 bg-sky-600 text-white text-xs rounded-xl hover:bg-sky-700">ตั้งหัวหน้า / แก้ไขวันลา</button>
             </div>
           </div>
         `;
       }).join("");
 
+      // 3. ประวัติลงเวลา
       const filteredAtts = allAttendance.filter(a =>
         (a.full_name || "").toLowerCase().includes(kw) ||
         (a.emp_code || "").toLowerCase().includes(kw) ||
@@ -760,6 +1193,37 @@
       `).join("");
     }
 
+    // เปลี่ยนระดับสิทธิ์พนักงานทันทีจากหน้าหลัก HR
+    async function quickChangeRole(empId, newRole) {
+      const { error } = await db.from("employees").update({ role_level: Number(newRole) }).eq("id", empId);
+      if (error) return alert("เปลี่ยนสิทธิ์ไม่สำเร็จ: " + error.message);
+      await refreshAllData();
+    }
+
+    // ส่งออกรายงานสรุปพนักงานและวันลาเป็นไฟล์ CSV (เปิดใน Excel ได้ทันที)
+    function exportSummaryCSV() {
+      const headers = ["รหัสพนักงาน", "ชื่อ-นามสกุล", "แผนก", "ตำแหน่ง", "ระดับสิทธิ์", "ลาป่วยคงเหลือ", "ลากิจคงเหลือ", "พักร้อนคงเหลือ", "สถานะ"];
+      const rows = allEmployees.map(e => [
+        e.emp_code,
+        `"${e.full_name}"`,
+        `"${e.department}"`,
+        `"${e.position}"`,
+        `"${getRoleTitle(e.role_level)}"`,
+        e.leave_sick ?? 30,
+        e.leave_personal ?? 6,
+        e.leave_vacation ?? 6,
+        e.status
+      ]);
+      const csvContent = "﻿" + [headers.join(","), ...rows.map(r => r.join(","))].join("
+");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `HR_Summary_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
     function openEditEmpModal(id) {
       const emp = allEmployees.find(e => e.id === id);
       if (!emp) return;
@@ -770,6 +1234,9 @@
       document.getElementById("editEmpDept").value = emp.department;
       document.getElementById("editEmpPos").value = emp.position;
       document.getElementById("editEmpRole").value = emp.role_level;
+      document.getElementById("editLeaveSick").value = emp.leave_sick ?? 30;
+      document.getElementById("editLeavePersonal").value = emp.leave_personal ?? 6;
+      document.getElementById("editLeaveVacation").value = emp.leave_vacation ?? 6;
       document.getElementById("editEmpStatus").value = emp.status || "Active";
 
       populateManagerDropdown("editEmpManager", emp.line_user_id);
@@ -789,6 +1256,9 @@
         position: document.getElementById("editEmpPos").value.trim(),
         role_level: Number(document.getElementById("editEmpRole").value),
         manager_line_id: document.getElementById("editEmpManager").value || null,
+        leave_sick: Number(document.getElementById("editLeaveSick").value),
+        leave_personal: Number(document.getElementById("editLeavePersonal").value),
+        leave_vacation: Number(document.getElementById("editLeaveVacation").value),
         status: document.getElementById("editEmpStatus").value
       };
 
@@ -803,7 +1273,7 @@
       if (!req) return;
       document.getElementById("editReqId").value = req.id;
       document.getElementById("modalReqUser").innerText = `${req.full_name} (${req.emp_code})`;
-      document.getElementById("modalReqType").innerText = req.req_type;
+      document.getElementById("modalReqType").innerText = `${req.req_type}${req.leave_days ? ` (${req.leave_days} วัน)` : ""}`;
       document.getElementById("modalReqDetail").innerText = req.detail;
       document.getElementById("editReqStatus").value = req.status;
       document.getElementById("editReqRemark").value = req.approver_remark || "";
@@ -815,6 +1285,7 @@
 
     async function saveRequestApproval() {
       const id = Number(document.getElementById("editReqId").value);
+      const req = allRequests.find(r => r.id === id);
       const status = document.getElementById("editReqStatus").value;
       const approver_remark = document.getElementById("editReqRemark").value.trim();
       const replyFile = document.getElementById("editReqReplyFile");
@@ -836,6 +1307,10 @@
 
         const { error } = await db.from("doc_requests").update(updates).eq("id", id);
         if (error) throw error;
+
+        if (req && status === "อนุมัติเรียบร้อย" && req.status !== "อนุมัติเรียบร้อย") {
+          await deductLeaveBalanceIfNeeded(req);
+        }
 
         closeModal("modalEditReq");
         await refreshAllData();
@@ -889,22 +1364,22 @@
     }
 
     function switchMainView(view) {
-      ["viewEmployee", "viewApprover", "viewAdmin"].forEach(id => document.getElementById(id).classList.add("hidden"));
-      ["btnViewEmp", "btnViewApp", "btnViewAdm"].forEach(id => {
+      ["viewEmployee", "viewProfile", "viewApprover", "viewAdmin"].forEach(id => document.getElementById(id).classList.add("hidden"));
+      ["btnViewEmp", "btnViewProf", "btnViewApp", "btnViewAdm"].forEach(id => {
         document.getElementById(id).classList.remove("tab-active");
         document.getElementById(id).classList.add("tab-inactive");
       });
 
-      if (view === "employee") {
-        document.getElementById("viewEmployee").classList.remove("hidden");
-        document.getElementById("btnViewEmp").className = "px-3 py-1.5 rounded-lg tab-active transition";
-      } else if (view === "approver") {
-        document.getElementById("viewApprover").classList.remove("hidden");
-        document.getElementById("btnViewApp").className = "px-3 py-1.5 rounded-lg tab-active transition";
-      } else if (view === "admin") {
-        document.getElementById("viewAdmin").classList.remove("hidden");
-        document.getElementById("btnViewAdm").className = "px-3 py-1.5 rounded-lg tab-active transition";
-      }
+      const map = {
+        employee: ["viewEmployee", "btnViewEmp"],
+        profile: ["viewProfile", "btnViewProf"],
+        approver: ["viewApprover", "btnViewApp"],
+        admin: ["viewAdmin", "btnViewAdm"]
+      };
+      const [viewId, btnId] = map[view];
+      document.getElementById(viewId).classList.remove("hidden");
+      document.getElementById(btnId).classList.remove("tab-inactive");
+      document.getElementById(btnId).classList.add("tab-active");
     }
 
     function switchAdminSubTab(sub) {
@@ -924,7 +1399,7 @@
 
     function getRoleTitle(level) {
       if (level >= 9) return "HR / Admin";
-      if (level >= 3) return "ผู้จัดการ / ผู้อำนวยการ";
+      if (level >= 3) return "ผู้จัดการ";
       if (level >= 2) return "หัวหน้างาน";
       return "พนักงาน";
     }
