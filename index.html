@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { font-family: 'Prompt', sans-serif; background-color: #f1f5f9; }
+    body { font-family: 'Prompt', sans-serif; background-color: #f1f5f9; scroll-behavior: smooth; }
     .tab-active { background-color: #0284c7; color: white; font-weight: 500; }
     .tab-inactive { color: #94a3b8; }
   </style>
@@ -104,7 +104,7 @@
     </div>
 
     <!-- ปุ่มลงเวลาเข้า-ออกงาน -->
-    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+    <div id="cardAttendance" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
       <div class="flex justify-between items-center">
         <h3 class="font-semibold text-slate-800 text-sm">ลงเวลาเข้า - ออกงานวันนี้</h3>
         <span id="todayDateBadge" class="text-[11px] text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">-</span>
@@ -124,7 +124,7 @@
     </div>
 
     <!-- ยื่นคำขอเอกสาร / ลา / เบิก / แนบไฟล์ -->
-    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+    <div id="cardRequest" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
       <h3 class="font-semibold text-slate-800 text-sm">ยื่นขอเอกสาร / แจ้งคำร้องขออนุมัติ</h3>
       
       <div class="grid grid-cols-2 gap-2.5">
@@ -185,7 +185,6 @@
 
   <!-- ==================== 3. หน้าหลังบ้าน HR / Admin (ดูละเอียดทุกอย่าง + แก้ไขง่าย) ==================== -->
   <section id="viewAdmin" class="hidden max-w-4xl mx-auto p-4 space-y-4">
-    <!-- แถบเมนูย่อยหลังบ้าน -->
     <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex flex-wrap justify-between items-center gap-2">
       <div class="flex gap-1.5">
         <button onclick="switchAdminSubTab('requests')" id="subTabReq" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white">คำขอเอกสารทั้งหมด</button>
@@ -195,7 +194,6 @@
       <input type="text" id="adminSearchInput" onkeyup="renderAdminPanels()" placeholder="ค้นหาชื่อ, รหัส, แผนก..." class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs w-full sm:w-56 focus:outline-none focus:border-sky-500" />
     </div>
 
-    <!-- สรุปตัวเลขภาพรวม -->
     <div class="grid grid-cols-3 gap-2.5">
       <div class="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm">
         <p class="text-[11px] text-slate-500">พนักงานทั้งหมด</p>
@@ -211,13 +209,8 @@
       </div>
     </div>
 
-    <!-- Sub-view 3.1: จัดการคำขอเอกสารทั้งหมด -->
     <div id="adminSubRequests" class="space-y-2.5"></div>
-
-    <!-- Sub-view 3.2: จัดการพนักงาน & กำหนดลำดับชั้น -->
     <div id="adminSubEmployees" class="hidden space-y-2.5"></div>
-
-    <!-- Sub-view 3.3: ประวัติลงเวลาทั้งหมด -->
     <div id="adminSubAttendance" class="hidden space-y-2.5"></div>
   </section>
 
@@ -354,14 +347,32 @@
     let allEmployees = [];
     let allRequests = [];
     let allAttendance = [];
-    let currentAdminSubTab = "requests";
 
-    // อัปเดตนาฬิกาเรียลไทม์
     setInterval(() => {
       const now = new Date();
       const clockEl = document.getElementById("liveClock");
       if (clockEl) clockEl.innerText = now.toLocaleTimeString("th-TH");
     }, 1000);
+
+    function applyUrlShortcut() {
+      const params = new URLSearchParams(window.location.search);
+      const section = params.get("section"); // 'attendance' หรือ 'request'
+      const type = params.get("type");       // 'leave' หรือ 'doc'
+
+      if (type === "leave") {
+        const reqTypeEl = document.getElementById("reqType");
+        if (reqTypeEl) reqTypeEl.value = "ขอลางาน (ป่วย/กิจ/พักร้อน)";
+      } else if (type === "doc") {
+        const reqTypeEl = document.getElementById("reqType");
+        if (reqTypeEl) reqTypeEl.value = "ขอหนังสือรับรองเงินเดือน";
+      }
+
+      if (section === "attendance") {
+        document.getElementById("cardAttendance")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else if (section === "request") {
+        document.getElementById("cardRequest")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
 
     async function initApp() {
       const todayStr = new Date().toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" });
@@ -389,19 +400,15 @@
     }
 
     async function refreshAllData() {
-      // โหลดข้อมูลพนักงานทั้งหมด
       const { data: emps, error: empErr } = await db.from("employees").select("*").order("role_level", { ascending: false });
       if (empErr) {
         alert("ยังไม่ได้สร้างตารางใน Supabase กรุณารันคำสั่ง SQL ก่อนครับ: " + empErr.message);
         return;
       }
       allEmployees = emps || [];
-
-      // ตรวจสอบว่าผู้ใช้ปัจจุบันลงทะเบียนหรือยัง
       currentEmployee = allEmployees.find(e => e.line_user_id === lineProfile.userId);
 
       if (!currentEmployee) {
-        // ยังไม่เคยลงทะเบียน -> แสดงหน้าลงทะเบียน
         document.getElementById("navName").innerText = lineProfile.displayName;
         document.getElementById("navRoleBadge").innerText = "ยังไม่ลงทะเบียน";
         document.getElementById("navSubInfo").innerText = "กรุณากรอกข้อมูลพนักงานครั้งแรก";
@@ -410,7 +417,6 @@
         return;
       }
 
-      // ลงทะเบียนแล้ว -> แสดงระบบหลักตามระดับสิทธิ์
       document.getElementById("viewRegister").classList.add("hidden");
       document.getElementById("navTabs").classList.remove("hidden");
 
@@ -419,15 +425,9 @@
       document.getElementById("navRoleBadge").innerText = roleName;
       document.getElementById("navSubInfo").innerText = `${currentEmployee.emp_code} • ${currentEmployee.department}`;
 
-      // เปิดปุ่มแท็บตามลำดับชั้น (Role Level)
-      if (currentEmployee.role_level >= 2) {
-        document.getElementById("btnViewApp").classList.remove("hidden");
-      }
-      if (currentEmployee.role_level >= 9) {
-        document.getElementById("btnViewAdm").classList.remove("hidden");
-      }
+      if (currentEmployee.role_level >= 2) document.getElementById("btnViewApp").classList.remove("hidden");
+      if (currentEmployee.role_level >= 9) document.getElementById("btnViewAdm").classList.remove("hidden");
 
-      // โหลดคำขอเอกสาร & ประวัติลงเวลา
       const [{ data: reqs }, { data: atts }] = await Promise.all([
         db.from("doc_requests").select("*").order("id", { ascending: false }),
         db.from("attendance_logs").select("*").order("id", { ascending: false }).limit(200)
@@ -440,14 +440,13 @@
       if (currentEmployee.role_level >= 2) renderApproverDashboard();
       if (currentEmployee.role_level >= 9) renderAdminPanels();
 
-      // แสดงหน้าพนักงานเป็นค่าเริ่มต้น
       if (!window.hasInitializedView) {
         switchMainView("employee");
+        applyUrlShortcut();
         window.hasInitializedView = true;
       }
     }
 
-    // ================= ลงทะเบียนพนักงานใหม่ =================
     async function submitRegistration() {
       const emp_code = document.getElementById("regEmpCode").value.trim();
       const full_name = document.getElementById("regFullName").value.trim();
@@ -464,7 +463,6 @@
       btn.disabled = true;
       btn.innerText = "กำลังบันทึกข้อมูล...";
 
-      // หากเป็นคนแรกสุดในระบบ ให้ตั้งเป็น Admin (ระดับ 9) อัตโนมัติเพื่อให้ตั้งค่าคนอื่นต่อได้ทันที
       const isFirstUser = allEmployees.length === 0;
 
       const { error } = await db.from("employees").insert([{
@@ -489,7 +487,6 @@
       await refreshAllData();
     }
 
-    // ================= หน้าพนักงาน: ลงเวลา & ขอเอกสาร =================
     function renderEmployeeDashboard() {
       document.getElementById("empCardCode").innerText = `รหัสพนักงาน: ${currentEmployee.emp_code}`;
       document.getElementById("empCardName").innerText = currentEmployee.full_name;
@@ -499,7 +496,6 @@
       const mgr = allEmployees.find(e => e.line_user_id === currentEmployee.manager_line_id);
       document.getElementById("empCardManager").innerText = mgr ? `${mgr.full_name} (${mgr.position})` : "ฝ่ายบุคคล (HR)";
 
-      // เช็กสถานะลงเวลาวันนี้
       const todayKey = new Date().toISOString().slice(0, 10);
       const myAtt = allAttendance.filter(a => a.line_user_id === currentEmployee.line_user_id);
       const todayIn = myAtt.find(a => a.work_date === todayKey && a.action_type === "เข้างาน");
@@ -508,7 +504,6 @@
       document.getElementById("clockInTimeLabel").innerText = todayIn ? `เข้าเมื่อ ${todayIn.clock_time}` : "ยังไม่ได้ลงเวลา";
       document.getElementById("clockOutTimeLabel").innerText = todayOut ? `ออกเมื่อ ${todayOut.clock_time}` : "ยังไม่ได้ลงเวลา";
 
-      // ประวัติคำขอส่วนตัว
       const myReqs = allRequests.filter(r => r.line_user_id === currentEmployee.line_user_id);
       const reqContainer = document.getElementById("myRequestsList");
       reqContainer.innerHTML = myReqs.length === 0
@@ -529,7 +524,6 @@
           </div>
         `).join("");
 
-      // ประวัติลงเวลาส่วนตัว (10 รายการล่าสุด)
       const attContainer = document.getElementById("myAttendanceList");
       attContainer.innerHTML = myAtt.slice(0, 10).map(a => `
         <div class="bg-white rounded-xl px-3.5 py-2.5 shadow-sm border border-slate-100 flex justify-between items-center text-xs">
@@ -616,9 +610,7 @@
       }
     }
 
-    // ================= หน้าผู้อนุมัติ (อนุมัติตามลำดับชั้น) =================
     function renderApproverDashboard() {
-      // ถ้าระดับ 9 (HR/Admin) หรือระดับ 3 (ผู้จัดการใหญ่) เห็นได้กว้างขึ้น, ถ้าระดับ 2 เห็นเฉพาะลูกทีมที่ระบุ manager_line_id ตรงกับตัวเอง
       const teamReqs = allRequests.filter(r => {
         if (currentEmployee.role_level >= 3) return true;
         return r.manager_line_id === currentEmployee.line_user_id;
@@ -648,7 +640,6 @@
       `).join("");
     }
 
-    // ================= หน้าหลังบ้าน HR / Admin (ดูละเอียด + แก้ไขง่าย) =================
     function renderAdminPanels() {
       const kw = document.getElementById("adminSearchInput").value.toLowerCase();
       const todayKey = new Date().toISOString().slice(0, 10);
@@ -657,7 +648,6 @@
       document.getElementById("statPendingReq").innerText = allRequests.filter(r => r.status.includes("รอ")).length;
       document.getElementById("statTodayAtt").innerText = allAttendance.filter(a => a.work_date === todayKey && a.action_type === "เข้างาน").length;
 
-      // 1. คำขอเอกสารทั้งหมด
       const filteredReqs = allRequests.filter(r =>
         (r.full_name || "").toLowerCase().includes(kw) ||
         (r.emp_code || "").toLowerCase().includes(kw) ||
@@ -684,7 +674,6 @@
         </div>
       `).join("") || `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-400">ไม่พบข้อมูลคำขอ</div>`;
 
-      // 2. รายชื่อพนักงาน & ลำดับชั้น
       const filteredEmps = allEmployees.filter(e =>
         (e.full_name || "").toLowerCase().includes(kw) ||
         (e.emp_code || "").toLowerCase().includes(kw) ||
@@ -710,7 +699,6 @@
         `;
       }).join("");
 
-      // 3. ประวัติลงเวลาทั้งหมด
       const filteredAtts = allAttendance.filter(a =>
         (a.full_name || "").toLowerCase().includes(kw) ||
         (a.emp_code || "").toLowerCase().includes(kw) ||
@@ -731,7 +719,6 @@
       `).join("");
     }
 
-    // ================= ฟังก์ชันจัดการ Modals =================
     function openEditEmpModal(id) {
       const emp = allEmployees.find(e => e.id === id);
       if (!emp) return;
@@ -844,7 +831,6 @@
       await refreshAllData();
     }
 
-    // ================= Helpers =================
     async function uploadFileToStorage(file, prefix) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const fileName = `${prefix}_${Date.now()}_${safeName}`;
@@ -881,7 +867,6 @@
     }
 
     function switchAdminSubTab(sub) {
-      currentAdminSubTab = sub;
       document.getElementById("adminSubRequests").classList.toggle("hidden", sub !== "requests");
       document.getElementById("adminSubEmployees").classList.toggle("hidden", sub !== "employees");
       document.getElementById("adminSubAttendance").classList.toggle("hidden", sub !== "attendance");
