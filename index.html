@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบลงเวลาและเอกสารออนไลน์ V4</title>
+  <title>ระบบลงเวลาและเอกสารออนไลน์ V5</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
@@ -17,9 +17,10 @@
       --ok: #16a34a;
       --warn: #d97706;
       --err: #dc2626;
+      --purple: #6d28d9;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 32px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 36px; }
     .hero {
       background: linear-gradient(135deg, #1d4ed8, #3b82f6);
       color: #fff;
@@ -47,8 +48,18 @@
       margin-bottom: 12px;
       box-shadow: 0 2px 8px rgba(15,23,42,0.04);
     }
-    .alert-err { background: #fef2f2; border-color: #fecaca; color: var(--err); font-size: 13px; }
-    .alert-ok { background: #f0fdf4; border-color: #bbf7d0; color: var(--ok); font-size: 13px; }
+    .alert-err { background: #fef2f2; border-color: #fecaca; color: var(--err); font-size: 13px; white-space: pre-line; }
+    .alert-ok { background: #f0fdf4; border-color: #bbf7d0; color: var(--ok); font-size: 13px; white-space: pre-line; }
+    .reply-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      white-space: pre-line;
+      margin-bottom: 12px;
+    }
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -84,6 +95,18 @@
     .btn-in { background: var(--ok); color: #fff; }
     .btn-out { background: var(--warn); color: #fff; }
     .btn-primary { background: var(--primary); color: #fff; }
+    .btn-slip {
+      display: inline-block;
+      margin-top: 6px;
+      background: #f5f3ff;
+      color: var(--purple);
+      border: 1px solid #ddd6fe;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
     input, select, textarea {
       width: 100%;
@@ -109,7 +132,7 @@
 </head>
 <body>
   <div class="hero">
-    <div class="hero-sub" id="appTitleText">ระบบลงเวลาและเอกสารออนไลน์ V4</div>
+    <div class="hero-sub" id="appTitleText">ระบบลงเวลาและเอกสารออนไลน์ V5</div>
     <div class="hero-title" id="greetingText">สวัสดีครับ</div>
     <div class="clock-bar">
       <span>เวลาปัจจุบัน</span>
@@ -119,6 +142,7 @@
 
   <div class="container">
     <div id="statusBox" class="card hidden"></div>
+    <div id="replyBanner" class="reply-box hidden"></div>
 
     <div id="registerCard" class="card hidden">
       <h3 style="margin:0 0 8px;">ลงทะเบียนผูกบัญชีพนักงาน</h3>
@@ -132,7 +156,7 @@
     <div id="mainApp" class="hidden">
       <div class="tabs">
         <button class="tab-btn active" id="tabBtnAtt" onclick="switchTab('att')">ลงเวลา</button>
-        <button class="tab-btn" id="tabBtnLeave" onclick="switchTab('leave')">ยื่นลา / เอกสาร</button>
+        <button class="tab-btn" id="tabBtnLeave" onclick="switchTab('leave')">ลา / สลิป / เอกสาร</button>
         <button class="tab-btn" id="tabBtnAdmin" onclick="switchTab('admin')">หลังบ้าน <span id="pendingBadge"></span></button>
       </div>
 
@@ -156,6 +180,12 @@
           <h4 style="margin:0;">สิทธิ์วันลาคงเหลือ</h4>
           <div class="bal-grid" id="balanceGrid"></div>
         </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px;">สลิปเงินเดือนจากชีท (ของฉัน)</h4>
+          <div id="payslipList"><div style="color:var(--muted);font-size:13px;">ยังไม่มีสลิปในชีท</div></div>
+        </div>
+
         <div class="card">
           <h4 style="margin:0 0 10px;">ส่งคำขอลางาน / เอกสาร</h4>
           <label>ประเภท</label>
@@ -183,8 +213,9 @@
           <input id="leaveFile" type="file" />
           <button class="btn btn-primary" id="btnSubmitLeave" onclick="submitLeave()">ส่งคำขอ</button>
         </div>
+
         <div class="card">
-          <h4 style="margin:0 0 8px;">คำขอของฉัน</h4>
+          <h4 style="margin:0 0 8px;">คำขอของฉัน & ข้อความตอบกลับ</h4>
           <div id="myReqList"></div>
         </div>
       </div>
@@ -255,6 +286,12 @@
       box.classList.remove("hidden");
     }
 
+    function showReplyBanner(msg) {
+      const banner = document.getElementById("replyBanner");
+      banner.textContent = msg;
+      banner.classList.remove("hidden");
+    }
+
     function clearAlert() {
       document.getElementById("statusBox").classList.add("hidden");
     }
@@ -277,7 +314,7 @@
 
     function detectGps() {
       if (state.feConfig && state.feConfig.enable_gps === false) {
-        document.getElementById("gpsText").textContent = "GPS: ปิดการใช้งานจาก FrontendConfig";
+        document.getElementById("gpsText").textContent = "GPS: ปิดการใช้งานจาก ตั้งค่าระบบ";
         return;
       }
       if (!navigator.geolocation) return;
@@ -351,16 +388,33 @@
         <div class="bal-box"><div class="bal-num">${getRem("ANNUAL")}</div><div class="bal-lbl">พักร้อนคงเหลือ</div></div>
       `;
 
+      const slips = data.payslips || [];
+      document.getElementById("payslipList").innerHTML = slips.length
+        ? slips.map(s => `
+            <div class="item-row">
+              <strong>รอบเดือน ${s.pay_period || "-"}</strong>
+              <span class="badge b-approved" style="float:right;">${s.status || "พร้อมใช้งาน"}</span>
+              <div style="color:var(--muted);font-size:12px;margin-top:4px;">${s.note || ""}</div>
+              ${s.slip_url ? `<a class="btn-slip" href="${s.slip_url}" target="_blank" rel="noopener">เปิดดูไฟล์สลิป</a>` : ""}
+            </div>
+          `).join("")
+        : '<div style="color:var(--muted);font-size:13px;">ยังไม่มีสลิปเงินเดือนที่ผูกกับรหัสพนักงานของคุณในชีท</div>';
+
       const reqs = data.leaveRequests || [];
       document.getElementById("myReqList").innerHTML = reqs.length
         ? reqs.map(r => {
             const st = String(r.status || "pending").toLowerCase();
             const cls = st === "approved" ? "b-approved" : (st === "rejected" ? "b-rejected" : "b-pending");
+            const stLabel = st === "approved" ? "อนุมัติแล้ว" : (st === "rejected" ? "ไม่อนุมัติ" : "รออนุมัติ");
+            const replyNote = r.approved_by
+              ? `ตอบกลับโดย: ${r.approved_by}${r.reject_reason ? " • หมายเหตุ: " + r.reject_reason : ""}`
+              : "รอผู้มีอำนาจพิจารณา";
             return `
               <div class="item-row">
                 <strong>${r.leave_code}</strong> (${r.total_days} วัน) • ${r.start_date} ถึง ${r.end_date}
-                <span class="badge ${cls}" style="float:right;">${st}</span>
+                <span class="badge ${cls}" style="float:right;">${stLabel}</span>
                 <div style="color:var(--muted);font-size:12px;margin-top:4px;">${r.reason || ""}</div>
+                <div style="color:#1e3a8a;font-size:12px;margin-top:4px;">💬 ${replyNote}</div>
               </div>
             `;
           }).join("")
@@ -368,7 +422,7 @@
     }
 
     async function loadMe(forceRefresh = false) {
-      const cacheKey = "HR_V4_ME_" + state.lineUserId;
+      const cacheKey = "HR_V5_ME_" + state.lineUserId;
       if (!forceRefresh) {
         const raw = sessionStorage.getItem(cacheKey);
         if (raw) {
@@ -403,6 +457,7 @@
           department
         });
         showAlert(res.message || "ลงทะเบียนสำเร็จ", "ok");
+        showReplyBanner(res.message || "ลงทะเบียนสำเร็จ");
         await loadMe(true);
       } catch (err) {
         showAlert(err.message || String(err), "err");
@@ -424,6 +479,7 @@
           lng: state.gps.lng
         });
         showAlert(res.message || "บันทึกเวลาสำเร็จ", "ok");
+        showReplyBanner(res.message || "บันทึกเวลาสำเร็จ");
         await loadMe(true);
       } catch (err) {
         showAlert(err.message || String(err), "err");
@@ -471,6 +527,7 @@
           file_type
         });
         showAlert(res.message || "ส่งคำขอสำเร็จ", "ok");
+        showReplyBanner(res.message || "ส่งคำขอสำเร็จ");
         document.getElementById("leaveReason").value = "";
         fileInput.value = "";
         await loadMe(true);
@@ -491,7 +548,8 @@
                 <strong>${r.full_name}</strong> (${r.emp_id}) • ${r.leave_code} (${r.total_days} วัน)
                 <span class="badge b-pending" style="float:right;">${r.status}</span>
                 <div style="color:var(--muted);font-size:12px;margin:4px 0;">${r.reason || ""}</div>
-                <div class="grid-2" style="margin-top:6px;">
+                <input id="remark_${r.req_id}" type="text" placeholder="ข้อความตอบกลับ / หมายเหตุ (ถ้ามี)" style="margin-bottom:6px;padding:8px;font-size:12px;" />
+                <div class="grid-2" style="margin-top:4px;">
                   <button class="btn btn-in" style="padding:8px;font-size:12px;" onclick="reviewLeave('${r.req_id}','approved')">อนุมัติ</button>
                   <button class="btn btn-out" style="padding:8px;font-size:12px;" onclick="reviewLeave('${r.req_id}','rejected')">ไม่อนุมัติ</button>
                 </div>
@@ -505,14 +563,18 @@
 
     async function reviewLeave(reqId, decision) {
       clearAlert();
+      const remarkEl = document.getElementById("remark_" + reqId);
+      const remark = remarkEl ? remarkEl.value.trim() : "";
       try {
         const res = await apiPost({
           action: "reviewLeave",
           lineUserId: state.lineUserId,
           req_id: reqId,
-          decision
+          decision,
+          remark
         });
         showAlert(res.message || "อัปเดตสถานะสำเร็จ", "ok");
+        showReplyBanner(res.message || "อัปเดตสถานะสำเร็จ");
         await loadAdminDashboard();
         await loadMe(true);
       } catch (err) {
