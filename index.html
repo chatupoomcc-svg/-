@@ -23,8 +23,6 @@
   </script>
 
   <div class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-sm flex flex-col relative pb-20">
-
-    <!-- Top Header -->
     <header class="bg-gradient-to-r from-sky-600 to-blue-600 text-white px-5 pt-5 pb-6 rounded-b-3xl shadow-sm">
       <div class="flex items-center justify-between">
         <div>
@@ -34,7 +32,7 @@
         <button
           id="btnRefresh"
           onclick="loadDashboard()"
-          class="hidden text-xs bg-white/20 hover:bg-white/30 active:scale-95 transition px-3 py-1.5 rounded-xl backdrop-blur-sm"
+          class="hidden text-xs bg-white/20 hover:bg-white/30 active:scale-95 transition px-3 py-1.5 rounded-xl"
         >
           อัปเดต
         </button>
@@ -45,25 +43,18 @@
       </div>
     </header>
 
-    <!-- Alert Banner -->
     <div id="alertBox" class="hidden mx-4 mt-4 p-3.5 rounded-2xl text-sm border shadow-sm"></div>
 
-    <!-- Loading Screen -->
     <div id="loadingScreen" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
       <div class="w-10 h-10 border-4 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
       <p id="loadingText" class="text-sm text-slate-600">กำลังเชื่อมต่อบัญชี LINE...</p>
     </div>
 
-    <!-- 1. หน้าลงทะเบียนครั้งแรก -->
+    <!-- หน้าลงทะเบียนครั้งแรก -->
     <section id="registerSection" class="hidden flex-1 p-4 space-y-4">
       <div class="bg-white border border-sky-100 rounded-2xl p-5 shadow-sm space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
-          <img
-            id="regAvatar"
-            src=""
-            alt="LINE Profile"
-            class="w-14 h-14 rounded-full object-cover bg-slate-200 border-2 border-sky-500 hidden"
-          />
+          <img id="regAvatar" src="" alt="LINE Profile" class="w-14 h-14 rounded-full object-cover bg-slate-200 border-2 border-sky-500 hidden" />
           <div>
             <span class="inline-block text-[11px] font-semibold bg-sky-100 text-sky-700 px-2.5 py-0.5 rounded-full">
               เข้าใช้งานครั้งแรก
@@ -76,45 +67,27 @@
         <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
-            <input
-              type="text"
-              id="regFullName"
-              required
-              placeholder="กรอกชื่อ-นามสกุลจริง"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
-            />
+            <input type="text" id="regFullName" required placeholder="กรอกชื่อ-นามสกุลจริง" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white" />
           </div>
 
           <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">แผนก / ตำแหน่ง</label>
-            <input
-              type="text"
-              id="regDepartment"
-              placeholder="เช่น ฝ่ายปฏิบัติการ / ช่างเทคนิค"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
-            />
+            <input type="text" id="regDepartment" placeholder="เช่น ฝ่ายปฏิบัติการ / ช่างเทคนิค" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white" />
           </div>
 
           <div id="siteSelectWrapper" class="hidden">
             <label class="block text-sm font-medium text-slate-700 mb-1">สถานที่ปฏิบัติงาน</label>
-            <select
-              id="regSiteSelect"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
-            ></select>
+            <select id="regSiteSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"></select>
           </div>
 
-          <button
-            type="submit"
-            id="btnRegisterSubmit"
-            class="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-slate-400 active:scale-[0.99] transition text-white font-bold py-3.5 rounded-xl shadow-sm"
-          >
+          <button type="submit" id="btnRegisterSubmit" class="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-slate-400 active:scale-[0.99] transition text-white font-bold py-3.5 rounded-xl shadow-sm">
             บันทึกข้อมูลและเริ่มใช้งาน
           </button>
         </form>
       </div>
     </section>
 
-    <!-- 2. หน้าหลัก -->
+    <!-- หน้าหลัก -->
     <main id="tabHome" class="hidden flex-1 p-4 space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div class="bg-emerald-500 text-white px-4 py-3 flex items-center justify-between">
@@ -122,12 +95,7 @@
             <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-md font-medium">อนุมัติใช้งานแล้ว</span>
             <h2 id="cardSiteName" class="text-sm font-bold mt-1 truncate">สถานที่ทำงานหลัก</h2>
           </div>
-          <img
-            id="homeAvatar"
-            src=""
-            alt="Profile"
-            class="w-11 h-11 rounded-full object-cover border-2 border-white bg-emerald-600 hidden"
-          />
+          <img id="homeAvatar" src="" alt="Profile" class="w-11 h-11 rounded-full object-cover border-2 border-white bg-emerald-600 hidden" />
         </div>
 
         <div class="p-4 space-y-3">
@@ -162,18 +130,10 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 pt-1">
-            <button
-              id="btnCheckIn"
-              onclick="handleAttendance('IN')"
-              class="bg-sky-500 hover:bg-sky-600 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm"
-            >
+            <button id="btnCheckIn" onclick="handleAttendance('IN')" class="bg-sky-500 hover:bg-sky-600 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm">
               ลงเวลาเข้างาน
             </button>
-            <button
-              id="btnCheckOut"
-              onclick="handleAttendance('OUT')"
-              class="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm"
-            >
+            <button id="btnCheckOut" onclick="handleAttendance('OUT')" class="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm">
               ลงเวลาออกงาน
             </button>
           </div>
@@ -198,7 +158,7 @@
       </div>
     </main>
 
-    <!-- 3. หน้ายื่นเอกสาร / ลางาน -->
+    <!-- หน้ายื่นเอกสาร / ลางาน -->
     <section id="tabLeave" class="hidden flex-1 p-4 space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
         <h2 class="text-base font-bold text-slate-900">ยื่นเอกสารขอลา</h2>
@@ -245,7 +205,6 @@
       </div>
     </section>
 
-    <!-- Bottom Navigation Bar -->
     <nav id="bottomNav" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 grid grid-cols-2 py-2 px-4 shadow-lg">
       <button onclick="switchTab('home')" id="navHome" class="flex flex-col items-center justify-center py-1 text-sky-600 font-bold text-xs">
         <span>ลงเวลาเข้า-ออก</span>
@@ -254,12 +213,10 @@
         <span>ยื่นเอกสาร / ลางาน</span>
       </button>
     </nav>
-
   </div>
 
   <script>
     let liffProfile = null;
-    let currentData = null;
 
     function updateClock() {
       const now = new Date();
@@ -365,7 +322,6 @@
 
       try {
         const data = await callApi({ action: "getMe" });
-        currentData = data;
 
         if (!data.linked) {
           const sites = data.availableSites || [];
@@ -398,16 +354,11 @@
       btn.textContent = "กำลังบันทึกข้อมูล...";
 
       try {
-        const fullName = document.getElementById("regFullName").value.trim();
-        const department = document.getElementById("regDepartment").value.trim();
-        const siteSelect = document.getElementById("regSiteSelect");
-        const siteId = siteSelect && siteSelect.value ? siteSelect.value : "SITE01";
-
         const res = await callApi({
           action: "registerEmployee",
-          full_name: fullName,
-          department: department,
-          site_id: siteId,
+          full_name: document.getElementById("regFullName").value.trim(),
+          department: document.getElementById("regDepartment").value.trim(),
+          site_id: document.getElementById("regSiteSelect").value || "SITE01",
           display_name: liffProfile?.displayName || ""
         });
 
@@ -421,12 +372,7 @@
     }
 
     function translateTimeStatus(st) {
-      const map = {
-        on_time: "ตรงเวลา",
-        late: "สาย",
-        early_leave: "ออกก่อนเวลา",
-        normal: "ปกติ"
-      };
+      const map = { on_time: "ตรงเวลา", late: "สาย", early_leave: "ออกก่อนเวลา", normal: "ปกติ" };
       return map[st] || st || "";
     }
 
