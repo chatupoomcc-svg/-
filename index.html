@@ -2,720 +2,401 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ระบบลงเวลาและยื่นเอกสารออนไลน์ (ฉบับสมบูรณ์)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบลงเวลาและยื่นเอกสารออนไลน์ (V2)</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
-      -webkit-tap-highlight-color: transparent;
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
     }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 32px; }
+    .hero {
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #fff;
+      padding: 18px 16px 24px;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+    }
+    .hero-sub { font-size: 12px; opacity: 0.9; }
+    .hero-title { font-size: 20px; font-weight: 700; margin: 4px 0 12px; }
+    .clock-bar {
+      background: rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .container { max-width: 640px; margin: -10px auto 0; padding: 0 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+    }
+    .alert-err { background: #fef2f2; border-color: #fecaca; color: var(--err); font-size: 13px; }
+    .alert-ok { background: #f0fdf4; border-color: #bbf7d0; color: var(--ok); font-size: 13px; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-in { background: var(--ok); color: #fff; }
+    .btn-out { background: var(--warn); color: #fff; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .bal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .bal-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .bal-num { font-size: 18px; font-weight: 800; color: var(--primary-dark); }
+    .bal-lbl { font-size: 11px; color: var(--muted); }
+    .item-row { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .item-row:last-child { border-bottom: none; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-pending { background: #fef3c7; color: #92400e; }
+    .b-approved { background: #dcfce7; color: #166534; }
+    .b-rejected { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen">
+<body>
+  <div class="hero">
+    <div class="hero-sub">ระบบลงเวลาและเอกสารออนไลน์ V2</div>
+    <div class="hero-title" id="greetingText">สวัสดีครับ</div>
+    <div class="clock-bar">
+      <span>เวลาปัจจุบัน</span>
+      <strong id="liveClock">--:--:--</strong>
+    </div>
+  </div>
 
-  <script>
-    const CONFIG = {
-      LIFF_ID: "2013142563-nr5I5Z7b",
-      API_URL: "https://script.google.com/macros/s/AKfycbwI6B0PIwX5Gp9xkKYFZh2MV-zvJflYh_AivSo_MBGTRBFcwNr2bp0BwBrGq2HjtR6g/exec"
-    };
-  </script>
+  <div class="container">
+    <div id="statusBox" class="card hidden"></div>
 
-  <div class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-sm flex flex-col relative pb-24">
-    <!-- Header -->
-    <header class="bg-gradient-to-r from-sky-600 to-blue-600 text-white px-5 pt-5 pb-6 rounded-b-3xl shadow-sm">
-      <div class="flex items-center justify-between">
-        <div>
-          <p class="text-xs text-sky-100">ระบบลงเวลาและเอกสารออนไลน์</p>
-          <h1 id="headerGreeting" class="text-lg font-bold mt-0.5">ยินดีต้อนรับ</h1>
-        </div>
-        <button
-          id="btnRefresh"
-          onclick="loadDashboard()"
-          class="hidden text-xs bg-white/20 hover:bg-white/30 active:scale-95 transition px-3 py-1.5 rounded-xl"
-        >
-          อัปเดต
-        </button>
-      </div>
-      <div class="mt-3 flex items-center justify-between text-xs text-sky-100 bg-white/10 px-3.5 py-2 rounded-xl">
-        <span>เวลาปัจจุบัน</span>
-        <span id="liveClock" class="font-mono font-semibold text-white">--:--:--</span>
-      </div>
-    </header>
-
-    <!-- Alert Banner -->
-    <div id="alertBox" class="hidden mx-4 mt-4 p-3.5 rounded-2xl text-sm border shadow-sm"></div>
-
-    <!-- Loading Screen -->
-    <div id="loadingScreen" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-      <div class="w-10 h-10 border-4 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p id="loadingText" class="text-sm text-slate-600">กำลังเชื่อมต่อบัญชี LINE...</p>
+    <div id="registerCard" class="card hidden">
+      <h3 style="margin:0 0 8px;">ลงทะเบียนผูกบัญชีพนักงาน</h3>
+      <label>ชื่อ - นามสกุล</label>
+      <input id="regName" type="text" placeholder="ระบุชื่อ - นามสกุล" />
+      <label>แผนก</label>
+      <input id="regDept" type="text" value="ช่างเทคนิค" />
+      <button class="btn btn-primary" onclick="registerEmployee()">ยืนยันลงทะเบียน</button>
     </div>
 
-    <!-- 0. หน้าลงทะเบียนครั้งแรก -->
-    <section id="registerSection" class="hidden flex-1 p-4 space-y-4">
-      <div class="bg-white border border-sky-100 rounded-2xl p-5 shadow-sm space-y-4">
-        <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
-          <img id="regAvatar" src="" alt="LINE Profile" class="w-14 h-14 rounded-full object-cover bg-slate-200 border-2 border-sky-500 hidden" />
-          <div>
-            <span class="inline-block text-[11px] font-semibold bg-sky-100 text-sky-700 px-2.5 py-0.5 rounded-full">
-              เข้าใช้งานครั้งแรก
-            </span>
-            <h2 class="text-base font-bold text-slate-900 mt-1">สร้างโปรไฟล์พนักงาน</h2>
-            <p class="text-xs text-slate-500">ระบบจะบันทึกข้อมูลและผูกบัญชี LINE ให้อัตโนมัติ</p>
-          </div>
-        </div>
-
-        <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
-            <input type="text" id="regFullName" required placeholder="กรอกชื่อ-นามสกุลจริง" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">แผนก / ตำแหน่ง</label>
-            <input type="text" id="regDepartment" placeholder="เช่น ฝ่ายปฏิบัติการ / ช่างเทคนิค" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white" />
-          </div>
-
-          <div id="siteSelectWrapper" class="hidden">
-            <label class="block text-sm font-medium text-slate-700 mb-1">สถานที่ปฏิบัติงาน</label>
-            <select id="regSiteSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"></select>
-          </div>
-
-          <button type="submit" id="btnRegisterSubmit" class="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-slate-400 active:scale-[0.99] transition text-white font-bold py-3.5 rounded-xl shadow-sm">
-            บันทึกข้อมูลและเริ่มใช้งาน
-          </button>
-        </form>
+    <div id="mainApp" class="hidden">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabBtnAtt" onclick="switchTab('att')">ลงเวลา</button>
+        <button class="tab-btn" id="tabBtnLeave" onclick="switchTab('leave')">ยื่นลา / เอกสาร</button>
+        <button class="tab-btn" id="tabBtnAdmin" onclick="switchTab('admin')">หลังบ้าน <span id="pendingBadge"></span></button>
       </div>
-    </section>
 
-    <!-- 1. หน้าลงเวลา -->
-    <main id="tabAttendance" class="hidden flex-1 p-4 space-y-4">
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div class="bg-emerald-500 text-white px-4 py-3 flex items-center justify-between">
-          <div>
-            <span id="roleBadgeHeader" class="text-[11px] bg-white/20 px-2 py-0.5 rounded-md font-medium">พนักงาน</span>
-            <h2 id="cardSiteName" class="text-sm font-bold mt-1 truncate">สถานที่ทำงานหลัก</h2>
+      <div id="tabAtt">
+        <div class="card">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:10px;" id="userMeta">กำลังโหลดข้อมูล...</div>
+          <div class="grid-2">
+            <button class="btn btn-in" id="btnIn" onclick="recordAttendance('IN')">ลงเวลาเข้างาน</button>
+            <button class="btn btn-out" id="btnOut" onclick="recordAttendance('OUT')">ลงเวลาออกงาน</button>
           </div>
-          <img id="homeAvatar" src="" alt="Profile" class="w-11 h-11 rounded-full object-cover border-2 border-white bg-emerald-600 hidden" />
+          <div id="gpsText" style="font-size:11px;color:var(--muted);margin-top:8px;">GPS: รอดึงพิกัด...</div>
         </div>
-
-        <div class="p-4 space-y-3">
-          <div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2.5">
-            <span class="text-slate-500">พนักงาน</span>
-            <span class="font-bold text-slate-800">
-              <span id="empIdLabel" class="text-sky-600 font-mono mr-1">EMP---</span>
-              <span id="empNameLabel">-</span>
-            </span>
-          </div>
-
-          <div class="flex items-center justify-between text-xs">
-            <span class="text-slate-500">กะการทำงาน</span>
-            <span class="font-semibold text-slate-800 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>
-              <span id="shiftLabel">กะปกติ (08:30-17:30)</span>
-            </span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5 pt-1">
-            <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3">
-              <div class="text-[11px] text-slate-500">เข้างานวันนี้ (IN)</div>
-              <div id="todayInTime" class="text-lg font-bold text-emerald-600 mt-0.5">--:--</div>
-              <div id="todayInNote" class="text-[11px] text-slate-400 truncate">ยังไม่ได้ลงเวลา</div>
-            </div>
-
-            <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3">
-              <div class="text-[11px] text-slate-500">ออกงานวันนี้ (OUT)</div>
-              <div id="todayOutTime" class="text-lg font-bold text-blue-600 mt-0.5">--:--</div>
-              <div id="todayOutNote" class="text-[11px] text-slate-400 truncate">ยังไม่ได้ลงเวลา</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5 pt-1">
-            <button id="btnCheckIn" onclick="handleAttendance('IN')" class="bg-sky-500 hover:bg-sky-600 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm">
-              ลงเวลาเข้างาน
-            </button>
-            <button id="btnCheckOut" onclick="handleAttendance('OUT')" class="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 active:scale-[0.98] transition text-white font-bold py-3.5 rounded-xl shadow-sm text-sm">
-              ลงเวลาออกงาน
-            </button>
-          </div>
-
-          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-            <span id="gpsStatusText">พร้อมลงเวลาเข้า-ออกงาน</span>
-            <span id="activeSheetBadge" class="font-mono text-[10px] bg-slate-100 px-2 py-0.5 rounded"></span>
-          </div>
+        <div class="card">
+          <h4 style="margin:0 0 8px;">ประวัติลงเวลาล่าสุด</h4>
+          <div id="logsList"><div style="color:var(--muted);font-size:13px;">ยังไม่มีข้อมูล</div></div>
         </div>
       </div>
 
-      <!-- ประวัติลงเวลาเดือนนี้ -->
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="text-sm font-bold text-slate-800">ประวัติลงเวลาล่าสุด (เดือนนี้)</h3>
-          <button onclick="switchTab('leave')" class="text-xs text-sky-600 font-semibold">ไปหน้ายื่นเอกสาร &rarr;</button>
+      <div id="tabLeave" class="hidden">
+        <div class="card">
+          <h4 style="margin:0;">สิทธิ์วันลาคงเหลือ</h4>
+          <div class="bal-grid" id="balanceGrid"></div>
         </div>
-        <ul id="recentLogsList" class="divide-y divide-slate-100 text-xs"></ul>
-      </div>
-    </main>
-
-    <!-- 2. หน้ายื่นเอกสาร / ลางาน -->
-    <section id="tabLeave" class="hidden flex-1 p-4 space-y-4">
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
-        <h3 class="text-sm font-bold text-slate-800 mb-2.5">สิทธิ์วันลาคงเหลือของคุณ</h3>
-        <div id="leaveBalancesGrid" class="grid grid-cols-3 gap-2 text-center"></div>
-      </div>
-
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3.5">
-        <h2 class="text-base font-bold text-slate-900">ยื่นเอกสาร / ขอลา / ขอเบิกสลิป</h2>
-        <form id="leaveForm" onsubmit="handleLeaveSubmit(event)" class="space-y-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">ประเภทคำขอ / เอกสาร</label>
-            <select id="leaveCodeInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
-              <option value="SICK">ลาป่วย (Sick Leave)</option>
-              <option value="PERSONAL">ลากิจ (Personal Leave)</option>
-              <option value="ANNUAL">ลาพักร้อน (Annual Leave)</option>
-              <option value="SLIP_REQ">ขอสลิปเงินเดือน / เอกสารรับรอง (รอหลังบ้านอัปโหลด)</option>
-              <option value="EXPENSE">เบิกค่าใช้จ่าย / แนบสลิป</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
+        <div class="card">
+          <h4 style="margin:0 0 10px;">ส่งคำขอลางาน / เอกสาร</h4>
+          <label>ประเภท</label>
+          <select id="leaveCode">
+            <option value="SICK">ลาป่วย (SICK)</option>
+            <option value="PERSONAL">ลากิจ (PERSONAL)</option>
+            <option value="ANNUAL">ลาพักร้อน (ANNUAL)</option>
+            <option value="SLIP">ขอสลิปเงินเดือน (SLIP)</option>
+          </select>
+          <div class="grid-2">
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">ตั้งแต่วันที่</label>
-              <input type="date" id="leaveStartInput" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <label>วันที่เริ่ม</label>
+              <input id="startDate" type="date" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">ถึงวันที่</label>
-              <input type="date" id="leaveEndInput" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <label>วันที่สิ้นสุด</label>
+              <input id="endDate" type="date" />
             </div>
           </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">จำนวนวัน (ใส่ 1 หากเป็นการขอเอกสาร/สลิป)</label>
-            <input type="number" id="leaveDaysInput" step="0.5" min="0.5" value="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">รายละเอียด / เหตุผล</label>
-            <textarea id="leaveReasonInput" rows="2" required placeholder="ระบุรายละเอียด เช่น ขอสลิปเดือนล่าสุด หรือเหตุผลการลา..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">แนบไฟล์ / รูปภาพ (ถ้ามี)</label>
-            <input type="file" id="leaveFileInput" accept="image/*,.pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100" />
-          </div>
-
-          <button type="submit" id="btnLeaveSubmit" class="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-slate-400 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
-            ส่งคำขอเอกสาร
-          </button>
-        </form>
+          <label>จำนวนวัน</label>
+          <input id="leaveDays" type="number" step="0.5" min="0.5" value="1" />
+          <label>เหตุผล / รายละเอียด</label>
+          <textarea id="leaveReason" rows="2" placeholder="ระบุเหตุผล..."></textarea>
+          <label>ไฟล์แนบ (ถ้ามี)</label>
+          <input id="leaveFile" type="file" />
+          <button class="btn btn-primary" id="btnSubmitLeave" onclick="submitLeave()">ส่งคำขอ</button>
+        </div>
+        <div class="card">
+          <h4 style="margin:0 0 8px;">คำขอของฉัน</h4>
+          <div id="myReqList"></div>
+        </div>
       </div>
 
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
-        <h3 class="text-sm font-bold text-slate-800 mb-2">รายการยื่นเอกสารล่าสุดของคุณ</h3>
-        <ul id="leaveRequestsList" class="divide-y divide-slate-100 text-xs"></ul>
+      <div id="tabAdmin" class="hidden">
+        <div class="card">
+          <h4 style="margin:0 0 8px;">รายการรออนุมัติ / พิจารณา</h4>
+          <div id="adminReqList"></div>
+        </div>
       </div>
-    </section>
-
-    <!-- 3. หน้าหลังบ้าน Admin (Dropdown โหมด + Dropdown รายคน + ตัวกรองสถานะ + ช่องอัปโหลดสลิป) -->
-    <section id="tabAdmin" class="hidden flex-1 p-4 space-y-4">
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
-        <div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
-          <div>
-            <span id="adminRoleTag" class="inline-block text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
-              ผู้อนุมัติ
-            </span>
-            <h2 class="text-base font-bold text-slate-900 mt-1">จัดการคำขอและอัปโหลดสลิป</h2>
-            <p id="adminScopeDesc" class="text-[11px] text-slate-500">ตรวจสอบรายการ อนุมัติ และแนบสลิปให้พนักงาน</p>
-          </div>
-          <button onclick="loadAdminPanel()" class="shrink-0 text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl font-semibold text-slate-700">
-            รีเฟรช
-          </button>
-        </div>
-
-        <div id="adminSummaryBar" class="grid grid-cols-3 gap-2 text-center">
-          <div class="bg-amber-50 border border-amber-200/70 rounded-xl p-2">
-            <div class="text-[10px] text-amber-700 font-medium">รออนุมัติ</div>
-            <div id="sumPendingCount" class="text-base font-bold text-amber-800">0</div>
-          </div>
-          <div class="bg-emerald-50 border border-emerald-200/70 rounded-xl p-2">
-            <div class="text-[10px] text-emerald-700 font-medium">อนุมัติแล้ว</div>
-            <div id="sumApprovedCount" class="text-base font-bold text-emerald-800">0</div>
-          </div>
-          <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-2">
-            <div class="text-[10px] text-slate-600 font-medium">ทั้งหมด</div>
-            <div id="sumTotalCount" class="text-base font-bold text-slate-800">0</div>
-          </div>
-        </div>
-
-        <div class="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
-          <div>
-            <label for="adminModeDropdown" class="block text-xs font-bold text-slate-700 mb-1">
-              เลือกรูปแบบหน้าหลังบ้าน
-            </label>
-            <select
-              id="adminModeDropdown"
-              onchange="handleAdminModeChange(this.value)"
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
-            >
-              <option value="all">หน้ารวมคำขอทั้งหมด (เรียงล่าสุด)</option>
-              <option value="person">หน้าแยกรายคน (ดูทีละพนักงาน)</option>
-              <option id="optManageRoles" value="roles" class="hidden">ตั้งค่าเลเวลและผู้อนุมัติของพนักงาน</option>
-            </select>
-          </div>
-
-          <div id="statusFilterBox">
-            <label for="adminStatusDropdown" class="block text-[11px] font-semibold text-slate-600 mb-1">
-              กรองสถานะคำขอ
-            </label>
-            <select
-              id="adminStatusDropdown"
-              onchange="renderAdminPanel()"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
-            >
-              <option value="all_status">ทุกสถานะ</option>
-              <option value="pending">เฉพาะรออนุมัติ</option>
-              <option value="approved">เฉพาะอนุมัติแล้ว</option>
-              <option value="rejected">เฉพาะไม่อนุมัติ</option>
-            </select>
-          </div>
-
-          <div id="personFilterBox" class="hidden pt-0.5">
-            <label for="adminPersonDropdown" class="block text-[11px] font-semibold text-slate-600 mb-1">
-              เลือกพนักงานที่ต้องการดู
-            </label>
-            <select
-              id="adminPersonDropdown"
-              onchange="renderAdminPanel()"
-              class="w-full px-3 py-2 rounded-xl border border-sky-300 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
-            ></select>
-          </div>
-        </div>
-
-        <div id="adminContentContainer" class="space-y-3 text-xs pt-1"></div>
-      </div>
-    </section>
-
-    <!-- Bottom Navigation Bar -->
-    <nav id="bottomNav" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-slate-200 grid grid-cols-2 py-2 px-2 shadow-lg">
-      <button onclick="switchTab('attendance')" id="navAttendance" class="flex flex-col items-center justify-center py-1 text-sky-600 font-bold text-xs">
-        <span>ลงเวลาเข้า-ออก</span>
-      </button>
-      <button onclick="switchTab('leave')" id="navLeave" class="flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs">
-        <span>ยื่นเอกสาร / ลา</span>
-      </button>
-      <button onclick="switchTab('admin')" id="navAdmin" class="hidden flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs relative">
-        <span>หลังบ้าน / อนุมัติ</span>
-        <span id="adminBadge" class="hidden absolute top-0.5 right-3 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
-      </button>
-    </nav>
+    </div>
   </div>
 
   <script>
-    let liffProfile = null;
-    let cachedDashboardData = null;
-    let cachedAdminData = null;
-    let adminViewMode = "all";
-    let cachedCoords = null;
-
-    const TYPE_LABELS = {
-      SICK: "ลาป่วย",
-      PERSONAL: "ลากิจ",
-      ANNUAL: "ลาพักร้อน",
-      SLIP_REQ: "ขอสลิป/เอกสาร",
-      EXPENSE: "เบิกค่าใช้จ่าย"
+    const CONFIG = {
+      LIFF_ID: "ใส่_LIFF_ID_ของคุณ",
+      API_URL: "ใส่_WEB_APP_URL_ของคุณ",
+      CACHE_TTL_MS: 60000
     };
 
-    const ROLE_LABELS = {
-      staff: "ระดับ 1 · พนักงานทั่วไป",
-      supervisor: "ระดับ 2 · หัวหน้างาน",
-      manager: "ระดับ 3 · ผู้จัดการ (อนุมัติแทนได้)",
-      admin: "ระดับ 4 · ผู้ดูแลระบบสูงสุด"
+    const state = {
+      lineUserId: "Uab0f0df937251b27889f28653453b5a1",
+      displayName: "จตุภูมิ ชนก",
+      me: null,
+      gps: { lat: 0, lng: 0 }
     };
 
-    function updateClock() {
-      const now = new Date();
-      document.getElementById("liveClock").textContent = now.toLocaleString("th-TH", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit"
-      });
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    function showAlert(msg, type = "info") {
-      const box = document.getElementById("alertBox");
-      const styles = {
-        info: "bg-sky-50 text-sky-800 border-sky-200",
-        success: "bg-emerald-50 text-emerald-800 border-emerald-200",
-        error: "bg-red-50 text-red-800 border-red-200"
+    function startClock() {
+      const update = () => {
+        const now = new Date();
+        document.getElementById("liveClock").textContent =
+          now.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }) +
+          " " +
+          now.toLocaleTimeString("th-TH");
       };
-      box.className = `mx-4 mt-4 p-3.5 rounded-2xl text-sm border shadow-sm whitespace-pre-line ${styles[type] || styles.info}`;
+      update();
+      setInterval(update, 1000);
+    }
+
+    function showAlert(msg, type = "err") {
+      const box = document.getElementById("statusBox");
+      box.className = "card " + (type === "ok" ? "alert-ok" : "alert-err");
       box.textContent = msg;
       box.classList.remove("hidden");
     }
 
-    function hideAlert() {
-      document.getElementById("alertBox").classList.add("hidden");
+    function clearAlert() {
+      document.getElementById("statusBox").classList.add("hidden");
     }
 
-    function setLoading(show, text = "กำลังโหลด...") {
-      document.getElementById("loadingText").textContent = text;
-      document.getElementById("loadingScreen").classList.toggle("hidden", !show);
-    }
-
-    async function sendChatReplyFallback(chatText, alreadyPushedByServer) {
-      if (alreadyPushedByServer || !chatText) return;
-      try {
-        if (typeof liff !== "undefined" && liff.isInClient && liff.isInClient()) {
-          await liff.sendMessages([{ type: "text", text: chatText }]);
-        }
-      } catch (e) {
-        console.log("liff.sendMessages skipped:", e.message);
+    async function apiPost(payload) {
+      if (!CONFIG.API_URL || CONFIG.API_URL.indexOf("http") !== 0) {
+        throw new Error("ยังไม่ได้ตั้งค่า CONFIG.API_URL ใน index.html");
       }
-    }
-
-    function switchTab(tab) {
-      hideAlert();
-      const canApprove = Boolean(cachedDashboardData && cachedDashboardData.canApprove);
-      if (tab === "admin" && !canApprove) {
-        showAlert("คุณไม่มีสิทธิ์เข้าถึงเมนูหลังบ้าน (เฉพาะหัวหน้างาน ผู้จัดการ หรือผู้ดูแลระบบ)", "error");
-        tab = "attendance";
-      }
-
-      document.getElementById("tabAttendance").classList.toggle("hidden", tab !== "attendance");
-      document.getElementById("tabLeave").classList.toggle("hidden", tab !== "leave");
-      document.getElementById("tabAdmin").classList.toggle("hidden", tab !== "admin");
-
-      const activeCls = "flex flex-col items-center justify-center py-1 text-sky-600 font-bold text-xs relative";
-      const inactiveCls = "flex flex-col items-center justify-center py-1 text-slate-500 font-medium text-xs relative";
-
-      document.getElementById("navAttendance").className = tab === "attendance" ? activeCls : inactiveCls;
-      document.getElementById("navLeave").className = tab === "leave" ? activeCls : inactiveCls;
-      if (canApprove) {
-        document.getElementById("navAdmin").className = tab === "admin" ? activeCls : inactiveCls;
-      }
-
-      if (tab === "admin" && canApprove) {
-        loadAdminPanel();
-      }
-    }
-
-    function getRequestedInitialTab() {
-      const params = new URLSearchParams(window.location.search);
-      const page = (params.get("page") || params.get("tab") || "").toLowerCase();
-      if (page === "leave" || page === "doc" || page === "document") return "leave";
-      if (page === "admin" || page === "slip") return "admin";
-      return "attendance";
-    }
-
-    async function callApi(payload) {
       const res = await fetch(CONFIG.API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          ...payload,
-          lineUserId: liffProfile?.userId || ""
-        })
+        body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.message || "เกิดข้อผิดพลาดจากระบบ");
-      return data;
+      const json = await res.json();
+      if (!json.ok) {
+        throw new Error(json.message || "เกิดข้อผิดพลาดจากเซิร์ฟเวอร์");
+      }
+      return json;
     }
 
-    function warmUpGPS() {
+    function detectGps() {
       if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(
         pos => {
-          cachedCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, time: Date.now() };
-          document.getElementById("gpsStatusText").textContent = "พิกัด GPS พร้อมใช้งานแล้ว";
+          state.gps.lat = Number(pos.coords.latitude.toFixed(6));
+          state.gps.lng = Number(pos.coords.longitude.toFixed(6));
+          document.getElementById("gpsText").textContent = `GPS: ${state.gps.lat}, ${state.gps.lng}`;
         },
-        () => {},
-        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+        () => {
+          document.getElementById("gpsText").textContent = "GPS: ไม่สามารถดึงพิกัดได้ (ใช้ค่าเริ่มต้น)";
+        },
+        { timeout: 6000 }
       );
     }
 
-    async function initLiff() {
-      try {
-        warmUpGPS();
-        setLoading(true, "กำลังเชื่อมต่อ LINE LIFF...");
+    async function initLiffAuth() {
+      if (CONFIG.LIFF_ID && CONFIG.LIFF_ID.indexOf("ใส่_") !== 0 && typeof liff !== "undefined") {
         await liff.init({ liffId: CONFIG.LIFF_ID });
-
         if (!liff.isLoggedIn()) {
           liff.login();
           return;
         }
-
-        liffProfile = await liff.getProfile();
-        if (liffProfile.displayName) {
-          document.getElementById("headerGreeting").textContent = `สวัสดีครับ คุณ ${liffProfile.displayName}`;
-          document.getElementById("regFullName").value = liffProfile.displayName;
-        }
-        if (liffProfile.pictureUrl) {
-          ["regAvatar", "homeAvatar"].forEach(id => {
-            const el = document.getElementById(id);
-            el.src = liffProfile.pictureUrl;
-            el.classList.remove("hidden");
-          });
-        }
-
-        await loadDashboard(true);
-      } catch (err) {
-        setLoading(false);
-        showAlert("ไม่สามารถเริ่มต้น LIFF ได้: " + err.message, "error");
+        const profile = await liff.getProfile();
+        state.lineUserId = profile.userId;
+        state.displayName = profile.displayName || state.displayName;
       }
+      document.getElementById("greetingText").textContent = "สวัสดีครับ คุณ " + state.displayName;
     }
 
-    async function loadDashboard(isFirstLoad = false) {
-      hideAlert();
-      setLoading(true, "กำลังโหลดข้อมูล...");
-      document.getElementById("registerSection").classList.add("hidden");
-      document.getElementById("tabAttendance").classList.add("hidden");
-      document.getElementById("tabLeave").classList.add("hidden");
-      document.getElementById("tabAdmin").classList.add("hidden");
-      document.getElementById("bottomNav").classList.add("hidden");
-      document.getElementById("btnRefresh").classList.add("hidden");
-
-      try {
-        const data = await callApi({ action: "getMe" });
-        cachedDashboardData = data;
-
-        if (!data.linked) {
-          const sites = data.availableSites || [];
-          if (sites.length > 0) {
-            const sel = document.getElementById("regSiteSelect");
-            sel.innerHTML = sites.map(s => `<option value="${s.site_id}">${s.site_name}</option>`).join("");
-            document.getElementById("siteSelectWrapper").classList.remove("hidden");
-          }
-          setLoading(false);
-          document.getElementById("registerSection").classList.remove("hidden");
-          return;
-        }
-
-        renderDashboard(data);
-        setLoading(false);
-        document.getElementById("bottomNav").classList.remove("hidden");
-        document.getElementById("btnRefresh").classList.remove("hidden");
-
-        const targetTab = isFirstLoad ? getRequestedInitialTab() : "attendance";
-        switchTab(targetTab);
-      } catch (err) {
-        setLoading(false);
-        showAlert(err.message, "error");
+    function renderMe(data, fromCache = false) {
+      state.me = data;
+      if (!data.linked) {
+        document.getElementById("registerCard").classList.remove("hidden");
+        document.getElementById("mainApp").classList.add("hidden");
+        return;
       }
-    }
 
-    async function handleRegister(event) {
-      event.preventDefault();
-      hideAlert();
-      const btn = document.getElementById("btnRegisterSubmit");
-      btn.disabled = true;
-      btn.textContent = "กำลังบันทึกข้อมูล...";
+      document.getElementById("registerCard").classList.add("hidden");
+      document.getElementById("mainApp").classList.remove("hidden");
 
-      try {
-        const res = await callApi({
-          action: "registerEmployee",
-          full_name: document.getElementById("regFullName").value.trim(),
-          department: document.getElementById("regDepartment").value.trim(),
-          site_id: document.getElementById("regSiteSelect").value || "SITE01",
-          display_name: liffProfile?.displayName || ""
-        });
-
-        await sendChatReplyFallback(res.chatMessage, false);
-        showAlert(res.message, "success");
-        await loadDashboard(true);
-      } catch (err) {
-        showAlert(err.message, "error");
-        btn.disabled = false;
-        btn.textContent = "บันทึกข้อมูลและเริ่มใช้งาน";
-      }
-    }
-
-    function translateTimeStatus(st) {
-      const map = { on_time: "ตรงเวลา", late: "สาย", early_leave: "ออกก่อนเวลา", normal: "ปกติ" };
-      return map[st] || st || "";
-    }
-
-    function translateReqStatus(st) {
-      const map = {
-        pending: `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">รอดำเนินการ</span>`,
-        approved: `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">อนุมัติแล้ว</span>`,
-        rejected: `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-800">ไม่อนุมัติ</span>`
-      };
-      return map[st] || `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${st || "pending"}</span>`;
-    }
-
-    function renderDashboard(data) {
       const emp = data.employee || {};
-      const shift = data.shift || {};
-      const sites = data.sites || [];
-      const canApprove = Boolean(data.canApprove);
-      const roleKey = String(emp.role || "staff").toLowerCase();
+      document.getElementById("userMeta").textContent =
+        `${emp.full_name || state.displayName} (${emp.emp_id || "-"}) • แผนก: ${emp.department || "-"} • สิทธิ์: ${emp.role || "staff"}${fromCache ? " • (แคช)" : ""}`;
 
-      document.getElementById("headerGreeting").textContent = `สวัสดีครับ คุณ ${emp.full_name || liffProfile?.displayName || ""}`;
-      document.getElementById("roleBadgeHeader").textContent = ROLE_LABELS[roleKey] || roleKey;
-      document.getElementById("empIdLabel").textContent = emp.emp_id || "-";
-      document.getElementById("empNameLabel").textContent = emp.full_name || "-";
-      document.getElementById("cardSiteName").textContent = sites.length
-        ? sites.map(s => s.site_name).join(", ")
-        : (emp.site_ids || "สถานที่ทำงานหลัก");
-      document.getElementById("shiftLabel").textContent = shift.shift_name || `กะปกติ (${shift.start_time || "08:30"}-${shift.end_time || "17:30"})`;
-      if (data.activeMonthSheet) {
-        document.getElementById("activeSheetBadge").textContent = data.activeMonthSheet;
-      }
-
-      const bottomNav = document.getElementById("bottomNav");
-      const navAdmin = document.getElementById("navAdmin");
-      const badge = document.getElementById("adminBadge");
-
-      if (canApprove) {
-        bottomNav.classList.remove("grid-cols-2");
-        bottomNav.classList.add("grid-cols-3");
-        navAdmin.classList.remove("hidden");
-        if (data.pendingCount > 0) {
-          badge.textContent = data.pendingCount;
-          badge.classList.remove("hidden");
-        } else {
-          badge.classList.add("hidden");
-        }
-      } else {
-        bottomNav.classList.remove("grid-cols-3");
-        bottomNav.classList.add("grid-cols-2");
-        navAdmin.classList.add("hidden");
-      }
-
-      const todayLogs = data.todayLogs || [];
-      const inLog = todayLogs.find(x => x.action_type === "IN");
-      const outLog = todayLogs.find(x => x.action_type === "OUT");
-
-      document.getElementById("todayInTime").textContent = inLog ? formatTime(inLog.timestamp) : "--:--";
-      document.getElementById("todayInNote").textContent = inLog ? translateTimeStatus(inLog.time_status) : "ยังไม่ได้ลงเวลา";
-
-      document.getElementById("todayOutTime").textContent = outLog ? formatTime(outLog.timestamp) : "--:--";
-      document.getElementById("todayOutNote").textContent = outLog ? translateTimeStatus(outLog.time_status) : "ยังไม่ได้ลงเวลา";
-
-      const balances = data.leaveBalances || [];
-      document.getElementById("leaveBalancesGrid").innerHTML = balances.length
-        ? balances.map(b => `
-            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-              <div class="text-[11px] text-slate-500">${TYPE_LABELS[b.leave_code] || b.leave_code}</div>
-              <div class="text-base font-bold text-sky-600 mt-0.5">${b.remaining_days} <span class="text-[10px] font-normal text-slate-400">วัน</span></div>
-            </div>
-          `).join("")
-        : `<div class="col-span-3 text-xs text-slate-400 py-2">ไม่มีข้อมูลวันลา</div>`;
+      document.getElementById("pendingBadge").textContent =
+        data.pendingCount > 0 ? `(${data.pendingCount})` : "";
 
       const logs = data.recentLogs || [];
-      document.getElementById("recentLogsList").innerHTML = logs.length
-        ? logs.slice(0, 6).map(item => {
-            const isIn = item.action_type === "IN";
-            return `
-              <li class="py-2.5 flex items-center justify-between">
-                <div>
-                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${isIn ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}">
-                    ${isIn ? "เข้างาน" : "ออกงาน"}
-                  </span>
-                  <span class="ml-1.5 text-slate-700 font-medium">${String(item.date).replace(/^'/, "").substring(0, 10)}</span>
-                </div>
-                <div class="text-right">
-                  <span class="font-bold text-slate-800">${formatTime(item.timestamp)}</span>
-                  <span class="block text-[10px] text-slate-400">${translateTimeStatus(item.time_status)}</span>
-                </div>
-              </li>
-            `;
-          }).join("")
-        : `<li class="py-3 text-center text-slate-400">ยังไม่มีประวัติการลงเวลาในเดือนนี้</li>`;
+      document.getElementById("logsList").innerHTML = logs.length
+        ? logs.slice(0, 10).map(l => `
+            <div class="item-row">
+              <strong>${l.action_type === "OUT" ? "ออกงาน" : "เข้างาน"}</strong> • ${l.timestamp || l.date}
+              <span style="float:right;color:var(--muted);">${l.time_status || ""}</span>
+            </div>
+          `).join("")
+        : '<div style="color:var(--muted);font-size:13px;">ยังไม่มีประวัติลงเวลา</div>';
+
+      const bal = data.leaveBalances || [];
+      const getRem = code => {
+        const found = bal.find(b => String(b.leave_code).toUpperCase() === code);
+        return found ? found.remaining_days : 0;
+      };
+      document.getElementById("balanceGrid").innerHTML = `
+        <div class="bal-box"><div class="bal-num">${getRem("SICK")}</div><div class="bal-lbl">ลาป่วยคงเหลือ</div></div>
+        <div class="bal-box"><div class="bal-num">${getRem("PERSONAL")}</div><div class="bal-lbl">ลากิจคงเหลือ</div></div>
+        <div class="bal-box"><div class="bal-num">${getRem("ANNUAL")}</div><div class="bal-lbl">พักร้อนคงเหลือ</div></div>
+      `;
 
       const reqs = data.leaveRequests || [];
-      document.getElementById("leaveRequestsList").innerHTML = reqs.length
-        ? reqs.map(r => `
-            <li class="py-3 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <div class="font-bold text-slate-800">
-                  ${TYPE_LABELS[r.leave_code] || r.leave_code}
-                  <span class="text-slate-400 font-normal">(${r.req_id})</span>
-                </div>
-                ${translateReqStatus(r.status)}
+      document.getElementById("myReqList").innerHTML = reqs.length
+        ? reqs.map(r => {
+            const st = String(r.status || "pending").toLowerCase();
+            const cls = st === "approved" ? "b-approved" : (st === "rejected" ? "b-rejected" : "b-pending");
+            return `
+              <div class="item-row">
+                <strong>${r.leave_code}</strong> (${r.total_days} วัน) • ${r.start_date} ถึง ${r.end_date}
+                <span class="badge ${cls}" style="float:right;">${st}</span>
+                <div style="color:var(--muted);font-size:12px;margin-top:4px;">${r.reason || ""}</div>
               </div>
-              <div class="text-[11px] text-slate-500">
-                วันที่: ${String(r.start_date).replace(/^'/, "").substring(0, 10)} ถึง ${String(r.end_date).replace(/^'/, "").substring(0, 10)} (${r.total_days || 1} วัน)
-              </div>
-              <div class="text-[11px] text-slate-600">รายละเอียด: ${r.reason || "-"}</div>
-              ${r.approved_by ? `<div class="text-[11px] text-emerald-700">ผู้พิจารณา: ${r.approved_by}</div>` : ""}
-              ${r.reject_reason ? `<div class="text-[11px] text-rose-600">เหตุผลที่ไม่อนุมัติ: ${r.reject_reason}</div>` : ""}
-              ${r.file_url
-                ? `<a href="${r.file_url}" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-200 mt-1">
-                    เปิดดูสลิป / เอกสารแนบ &nearr;
-                   </a>`
-                : `<span class="inline-block text-[11px] text-slate-400">ยังไม่มีไฟล์สลิป/เอกสารแนบ</span>`
-              }
-            </li>
-          `).join("")
-        : `<li class="py-3 text-center text-slate-400">ยังไม่มีรายการยื่นเอกสาร</li>`;
+            `;
+          }).join("")
+        : '<div style="color:var(--muted);font-size:13px;">ยังไม่มีรายการคำขอ</div>';
     }
 
-    function formatTime(ts) {
-      if (!ts) return "--:--";
-      const m = String(ts).replace(/^'/, "").match(/(\d{2}:\d{2})/);
-      return m ? m[1] : String(ts);
-    }
-
-    function getGPSFast() {
-      if (cachedCoords && (Date.now() - cachedCoords.time) < 120000) {
-        return Promise.resolve({ lat: cachedCoords.lat, lng: cachedCoords.lng });
-      }
-      return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject(new Error("อุปกรณ์นี้ไม่รองรับ GPS"));
-          return;
+    async function loadMe(forceRefresh = false) {
+      const cacheKey = "HR_V2_ME_" + state.lineUserId;
+      if (!forceRefresh) {
+        const raw = sessionStorage.getItem(cacheKey);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Date.now() - parsed.ts < CONFIG.CACHE_TTL_MS) {
+              renderMe(parsed.data, true);
+            }
+          } catch (e) {}
         }
-        navigator.geolocation.getCurrentPosition(
-          pos => {
-            cachedCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, time: Date.now() };
-            resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          },
-          err => reject(new Error("กรุณาอนุญาตการเข้าถึงตำแหน่งที่ตั้ง (GPS) ก่อนลงเวลา")),
-          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
-        );
-      });
-    }
-
-    async function handleAttendance(actionType) {
-      hideAlert();
-      const btnIn = document.getElementById("btnCheckIn");
-      const btnOut = document.getElementById("btnCheckOut");
-      btnIn.disabled = true;
-      btnOut.disabled = true;
-      const activeBtn = actionType === "IN" ? btnIn : btnOut;
-      const originalText = activeBtn.textContent;
-      activeBtn.textContent = "กำลังบันทึก...";
+      }
 
       try {
-        const coords = await getGPSFast();
-        const res = await callApi({
-          action: "recordAttendance",
-          action_type: actionType,
-          lat: coords.lat,
-          lng: coords.lng
-        });
-
-        if (cachedDashboardData && res.newLog) {
-          cachedDashboardData.todayLogs = [res.newLog, ...(cachedDashboardData.todayLogs || [])];
-          cachedDashboardData.recentLogs = [res.newLog, ...(cachedDashboardData.recentLogs || [])];
-          renderDashboard(cachedDashboardData);
-        }
-
-        await sendChatReplyFallback(res.chatMessage, res.pushed);
-        showAlert(res.chatMessage || res.message, "success");
+        const data = await apiPost({ action: "getMe", lineUserId: state.lineUserId });
+        sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+        renderMe(data, false);
       } catch (err) {
-        showAlert(err.message, "error");
+        showAlert(err.message || String(err), "err");
+      }
+    }
+
+    async function registerEmployee() {
+      clearAlert();
+      const full_name = document.getElementById("regName").value.trim();
+      const department = document.getElementById("regDept").value.trim();
+      try {
+        const res = await apiPost({
+          action: "registerEmployee",
+          lineUserId: state.lineUserId,
+          full_name,
+          department
+        });
+        showAlert(res.message || "ลงทะเบียนสำเร็จ", "ok");
+        await loadMe(true);
+      } catch (err) {
+        showAlert(err.message || String(err), "err");
+      }
+    }
+
+    async function recordAttendance(actionType) {
+      clearAlert();
+      const btnIn = document.getElementById("btnIn");
+      const btnOut = document.getElementById("btnOut");
+      btnIn.disabled = true;
+      btnOut.disabled = true;
+      try {
+        const res = await apiPost({
+          action: "recordAttendance",
+          lineUserId: state.lineUserId,
+          action_type: actionType,
+          lat: state.gps.lat,
+          lng: state.gps.lng
+        });
+        showAlert(res.message || "บันทึกเวลาสำเร็จ", "ok");
+        await loadMe(true);
+      } catch (err) {
+        showAlert(err.message || String(err), "err");
       } finally {
         btnIn.disabled = false;
         btnOut.disabled = false;
-        activeBtn.textContent = originalText;
       }
     }
 
@@ -723,341 +404,106 @@
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
-          const result = String(reader.result || "");
-          const base64 = result.split(",")[1] || "";
-          resolve(base64);
+          const parts = String(reader.result || "").split(",");
+          resolve(parts.length > 1 ? parts[1] : "");
         };
-        reader.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์ที่แนบได้"));
+        reader.onerror = reject;
         reader.readAsDataURL(file);
       });
     }
 
-    async function handleLeaveSubmit(event) {
-      event.preventDefault();
-      hideAlert();
-      const btn = document.getElementById("btnLeaveSubmit");
+    async function submitLeave() {
+      clearAlert();
+      const btn = document.getElementById("btnSubmitLeave");
       btn.disabled = true;
-      btn.textContent = "กำลังส่งคำขอ...";
-
       try {
-        const fileInput = document.getElementById("leaveFileInput");
-        let filePayload = {};
-        if (fileInput && fileInput.files && fileInput.files.length > 0) {
+        const fileInput = document.getElementById("leaveFile");
+        let file_base64 = "", file_name = "", file_type = "";
+        if (fileInput.files && fileInput.files[0]) {
           const f = fileInput.files[0];
-          if (f.size > 5 * 1024 * 1024) throw new Error("ขนาดไฟล์ต้องไม่เกิน 5 MB");
-          btn.textContent = "กำลังอัปโหลดไฟล์...";
-          filePayload = {
-            file_base64: await fileToBase64(f),
-            file_name: f.name,
-            file_type: f.type
-          };
+          file_name = f.name;
+          file_type = f.type;
+          file_base64 = await fileToBase64(f);
         }
-
-        const res = await callApi({
+        const res = await apiPost({
           action: "submitLeave",
-          leave_code: document.getElementById("leaveCodeInput").value,
-          start_date: document.getElementById("leaveStartInput").value,
-          end_date: document.getElementById("leaveEndInput").value,
-          days: document.getElementById("leaveDaysInput").value,
-          reason: document.getElementById("leaveReasonInput").value.trim(),
-          ...filePayload
+          lineUserId: state.lineUserId,
+          leave_code: document.getElementById("leaveCode").value,
+          start_date: document.getElementById("startDate").value,
+          end_date: document.getElementById("endDate").value,
+          days: Number(document.getElementById("leaveDays").value || 1),
+          reason: document.getElementById("leaveReason").value.trim(),
+          file_base64,
+          file_name,
+          file_type
         });
-
-        document.getElementById("leaveForm").reset();
-        await sendChatReplyFallback(res.chatMessage, res.pushed);
-        showAlert(res.chatMessage || res.message, "success");
-        await loadDashboard(false);
-        switchTab("leave");
+        showAlert(res.message || "ส่งคำขอสำเร็จ", "ok");
+        document.getElementById("leaveReason").value = "";
+        fileInput.value = "";
+        await loadMe(true);
       } catch (err) {
-        showAlert(err.message, "error");
+        showAlert(err.message || String(err), "err");
       } finally {
         btn.disabled = false;
-        btn.textContent = "ส่งคำขอเอกสาร";
       }
     }
 
-    async function loadAdminPanel() {
-      const container = document.getElementById("adminContentContainer");
-      container.innerHTML = `<div class="py-6 text-center text-slate-400">กำลังโหลดรายการหลังบ้าน...</div>`;
+    async function loadAdminDashboard() {
       try {
-        const data = await callApi({ action: "getAdminDashboard" });
-        cachedAdminData = data;
-
-        const roleKey = String(data.viewerRole || "supervisor").toLowerCase();
-        document.getElementById("adminRoleTag").textContent = ROLE_LABELS[roleKey] || roleKey;
-        document.getElementById("adminScopeDesc").textContent = data.viewerLevel >= 3
-          ? "ดูและอนุมัติแทนได้ทุกแผนก"
-          : "ดูและอนุมัติเฉพาะพนักงานในความดูแล";
-
-        const allReqs = data.requests || [];
-        document.getElementById("sumPendingCount").textContent = allReqs.filter(r => r.status === "pending").length;
-        document.getElementById("sumApprovedCount").textContent = allReqs.filter(r => r.status === "approved").length;
-        document.getElementById("sumTotalCount").textContent = allReqs.length;
-
-        const optRoles = document.getElementById("optManageRoles");
-        if (data.canManageRoles) {
-          optRoles.classList.remove("hidden");
-        } else {
-          optRoles.classList.add("hidden");
-          if (adminViewMode === "roles") {
-            adminViewMode = "all";
-            document.getElementById("adminModeDropdown").value = "all";
-          }
-        }
-
-        const people = data.byEmployee || [];
-        const personSel = document.getElementById("adminPersonDropdown");
-        const prevSelectedEmp = personSel.value;
-        personSel.innerHTML = `<option value="__ALL__">แสดงทุกรายชื่อ (${people.length} คน)</option>` +
-          people.map(p => `<option value="${p.emp_id}">${p.full_name} (${p.emp_id}) — รอ ${p.pending_count}</option>`).join("");
-        if (prevSelectedEmp && Array.from(personSel.options).some(o => o.value === prevSelectedEmp)) {
-          personSel.value = prevSelectedEmp;
-        }
-
-        handleAdminModeChange(adminViewMode, false);
-      } catch (err) {
-        container.innerHTML = `<div class="py-4 text-center text-red-500">${err.message}</div>`;
-      }
-    }
-
-    function handleAdminModeChange(mode, shouldRender = true) {
-      adminViewMode = mode;
-      document.getElementById("adminModeDropdown").value = mode;
-      document.getElementById("personFilterBox").classList.toggle("hidden", mode !== "person");
-      document.getElementById("statusFilterBox").classList.toggle("hidden", mode === "roles");
-      if (shouldRender) renderAdminPanel();
-    }
-
-    function onSlipFilePicked(reqId, inputEl) {
-      const nameEl = document.getElementById(`slipFileName_${reqId}`);
-      if (!nameEl) return;
-      if (inputEl.files && inputEl.files.length > 0) {
-        nameEl.textContent = `ไฟล์ที่เลือก: ${inputEl.files[0].name}`;
-        nameEl.classList.remove("hidden");
-      } else {
-        nameEl.textContent = "";
-        nameEl.classList.add("hidden");
-      }
-    }
-
-    function matchesStatusFilter(req) {
-      const st = document.getElementById("adminStatusDropdown").value;
-      if (!st || st === "all_status") return true;
-      return String(req.status || "").toLowerCase() === st;
-    }
-
-    function renderRequestCard(r) {
-      const delegateNote = r.is_delegate
-        ? `<div class="text-[11px] text-purple-700 font-medium">อนุมัติแทน: ${r.approver_name}</div>`
-        : "";
-
-      return `
-        <div class="border border-slate-200 rounded-xl p-3 bg-white space-y-2.5 shadow-2xs">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="font-bold text-sm text-slate-900">${r.full_name || r.emp_id}</div>
-              <div class="text-[11px] text-slate-400">${r.emp_id} · ${r.req_id}</div>
-            </div>
-            ${translateReqStatus(r.status)}
-          </div>
-
-          <div class="bg-slate-50 rounded-lg p-2.5 space-y-1 text-[11px]">
-            <div><span class="text-slate-500">ประเภท:</span> <strong class="text-sky-700">${TYPE_LABELS[r.leave_code] || r.leave_code}</strong> (${r.total_days || 1} วัน)</div>
-            <div><span class="text-slate-500">วันที่:</span> <span class="text-slate-800">${String(r.start_date).replace(/^'/, "").substring(0, 10)} ถึง ${String(r.end_date).replace(/^'/, "").substring(0, 10)}</span></div>
-            <div><span class="text-slate-500">รายละเอียด:</span> <span class="text-slate-700">${r.reason || "-"}</span></div>
-            ${delegateNote}
-            ${r.approved_by ? `<div class="text-emerald-700 font-medium">ผู้พิจารณา: ${r.approved_by}</div>` : ""}
-          </div>
-
-          <div class="border border-dashed border-sky-300 bg-sky-50/50 rounded-xl p-2.5 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-sky-900">ช่องอัปโหลดสลิป / เอกสารแนบ</span>
-              ${r.file_url
-                ? `<a href="${r.file_url}" target="_blank" class="text-[11px] font-semibold text-emerald-700 underline">ดูไฟล์แนบปัจจุบัน</a>`
-                : `<span class="text-[10px] text-slate-400">ยังไม่มีไฟล์แนบ</span>`
-              }
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label class="flex-1 cursor-pointer bg-white hover:bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-600 truncate">
-                <span>เลือกไฟล์สลิป / PDF</span>
-                <input
-                  type="file"
-                  id="adminFile_${r.req_id}"
-                  accept="image/*,.pdf"
-                  onchange="onSlipFilePicked('${r.req_id}', this)"
-                  class="hidden"
-                />
-              </label>
-              <button
-                type="button"
-                onclick="adminAction('${r.req_id}', 'upload_only')"
-                class="shrink-0 bg-sky-600 hover:bg-sky-700 text-white font-semibold px-3 py-1.5 rounded-lg text-[11px]"
-              >
-                อัปโหลดสลิป
-              </button>
-            </div>
-            <div id="slipFileName_${r.req_id}" class="hidden text-[11px] text-sky-800 font-medium truncate"></div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 pt-0.5">
-            <button
-              type="button"
-              onclick="adminAction('${r.req_id}', 'approved')"
-              class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg text-xs"
-            >
-              ${r.is_delegate ? "อนุมัติแทน" : "อนุมัติ"}
-            </button>
-            <button
-              type="button"
-              onclick="adminAction('${r.req_id}', 'rejected')"
-              class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 rounded-lg text-xs"
-            >
-              ไม่อนุมัติ
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    function renderAdminPanel() {
-      const container = document.getElementById("adminContentContainer");
-      if (!cachedAdminData) return;
-
-      if (adminViewMode === "all") {
-        const list = (cachedAdminData.requests || []).filter(matchesStatusFilter);
-        container.innerHTML = list.length
-          ? list.map(r => renderRequestCard(r)).join("")
-          : `<div class="py-6 text-center text-slate-400">ไม่มีรายการคำขอที่ตรงกับตัวกรอง</div>`;
-        return;
-      }
-
-      if (adminViewMode === "person") {
-        const selectedEmpId = document.getElementById("adminPersonDropdown").value;
-        const allPeople = cachedAdminData.byEmployee || [];
-        const people = (!selectedEmpId || selectedEmpId === "__ALL__")
-          ? allPeople
-          : allPeople.filter(p => String(p.emp_id) === String(selectedEmpId));
-
-        container.innerHTML = people.length
-          ? people.map(p => {
-              const filteredReqs = (p.requests || []).filter(matchesStatusFilter);
-              return `
-                <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/70 space-y-2.5">
-                  <div class="flex items-center justify-between border-b border-slate-200/80 pb-2">
-                    <div>
-                      <div class="font-bold text-sm text-slate-900">${p.full_name}</div>
-                      <div class="text-[11px] text-slate-500">${p.emp_id} · แผนก: ${p.department}</div>
-                    </div>
-                    <div class="text-right text-[11px] space-x-1">
-                      <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">รอ ${p.pending_count}</span>
-                      <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">อนุมัติ ${p.approved_count}</span>
-                    </div>
-                  </div>
-                  <div class="space-y-2">
-                    ${filteredReqs.length
-                      ? filteredReqs.map(r => renderRequestCard(r)).join("")
-                      : `<div class="text-slate-400 text-center py-3 bg-white rounded-xl border border-slate-100">ไม่มีรายการที่ตรงกับตัวกรอง</div>`
-                    }
-                  </div>
+        const res = await apiPost({ action: "getAdminDashboard", lineUserId: state.lineUserId });
+        const list = res.requests || [];
+        document.getElementById("adminReqList").innerHTML = list.length
+          ? list.map(r => `
+              <div class="item-row">
+                <strong>${r.full_name}</strong> (${r.emp_id}) • ${r.leave_code} (${r.total_days} วัน)
+                <span class="badge b-pending" style="float:right;">${r.status}</span>
+                <div style="color:var(--muted);font-size:12px;margin:4px 0;">${r.reason || ""}</div>
+                <div class="grid-2" style="margin-top:6px;">
+                  <button class="btn btn-in" style="padding:8px;font-size:12px;" onclick="reviewLeave('${r.req_id}','approved')">อนุมัติ</button>
+                  <button class="btn btn-out" style="padding:8px;font-size:12px;" onclick="reviewLeave('${r.req_id}','rejected')">ไม่อนุมัติ</button>
                 </div>
-              `;
-            }).join("")
-          : `<div class="py-6 text-center text-slate-400">ไม่พบรายชื่อพนักงาน</div>`;
-        return;
-      }
-
-      const emps = cachedAdminData.allEmployees || [];
-      container.innerHTML = emps.map(e => `
-        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
-          <div>
-            <span class="font-bold text-slate-900">${e.full_name}</span>
-            <span class="text-[11px] text-slate-500 ml-1">(${e.emp_id} · ${e.department})</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label for="roleSel_${e.emp_id}" class="block text-[10px] font-semibold text-slate-600 mb-0.5">เลเวลตำแหน่ง (Dropdown)</label>
-              <select id="roleSel_${e.emp_id}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-medium">
-                <option value="staff" ${e.role === "staff" ? "selected" : ""}>เลเวล 1 · พนักงาน (staff)</option>
-                <option value="supervisor" ${e.role === "supervisor" ? "selected" : ""}>เลเวล 2 · หัวหน้างาน (supervisor)</option>
-                <option value="manager" ${e.role === "manager" ? "selected" : ""}>เลเวล 3 · ผู้จัดการ (manager)</option>
-                ${cachedAdminData.viewerLevel >= 4 ? `<option value="admin" ${e.role === "admin" ? "selected" : ""}>เลเวล 4 · แอดมิน (admin)</option>` : ""}
-              </select>
-            </div>
-            <div>
-              <label for="approverInp_${e.emp_id}" class="block text-[10px] font-semibold text-slate-600 mb-0.5">รหัสหัวหน้าผู้อนุมัติ</label>
-              <input type="text" id="approverInp_${e.emp_id}" value="${e.approver_id || "EMP001"}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]" />
-            </div>
-          </div>
-          <button type="button" onclick="saveEmployeeRole('${e.emp_id}')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-1.5 rounded-lg text-[11px]">
-            บันทึกเลเวลของ ${e.emp_id}
-          </button>
-        </div>
-      `).join("");
-    }
-
-    async function saveEmployeeRole(targetEmpId) {
-      hideAlert();
-      try {
-        const newRole = document.getElementById(`roleSel_${targetEmpId}`).value;
-        const newApproverId = document.getElementById(`approverInp_${targetEmpId}`).value.trim();
-        setLoading(true, "กำลังอัปเดตเลเวล...");
-        const res = await callApi({
-          action: "updateEmployeeRole",
-          target_emp_id: targetEmpId,
-          new_role: newRole,
-          new_approver_id: newApproverId
-        });
-        setLoading(false);
-        showAlert(res.message, "success");
-        await loadAdminPanel();
+              </div>
+            `).join("")
+          : '<div style="color:var(--muted);font-size:13px;">ไม่มีรายการคำขอในขอบเขตสิทธิ์ของคุณ</div>';
       } catch (err) {
-        setLoading(false);
-        showAlert(err.message, "error");
+        document.getElementById("adminReqList").innerHTML = `<div style="color:var(--err);font-size:13px;">${err.message}</div>`;
       }
     }
 
-    async function adminAction(reqId, decision) {
-      hideAlert();
+    async function reviewLeave(reqId, decision) {
+      clearAlert();
       try {
-        let filePayload = {};
-        const fileEl = document.getElementById(`adminFile_${reqId}`);
-        if (fileEl && fileEl.files && fileEl.files.length > 0) {
-          const f = fileEl.files[0];
-          if (f.size > 5 * 1024 * 1024) throw new Error("ขนาดไฟล์ต้องไม่เกิน 5 MB");
-          filePayload = {
-            file_base64: await fileToBase64(f),
-            file_name: f.name,
-            file_type: f.type
-          };
-        } else if (decision === "upload_only") {
-          throw new Error("กรุณาเลือกไฟล์รูปภาพหรือ PDF สลิปก่อนกดอัปโหลด");
-        }
-
-        let rejectReason = "";
-        if (decision === "rejected") {
-          rejectReason = prompt("ระบุเหตุผลที่ไม่อนุมัติ (ถ้ามี):") || "";
-        }
-
-        setLoading(true, "กำลังบันทึกข้อมูลหลังบ้าน...");
-        const res = await callApi({
+        const res = await apiPost({
           action: "reviewLeave",
+          lineUserId: state.lineUserId,
           req_id: reqId,
-          decision: decision,
-          reject_reason: rejectReason,
-          ...filePayload
+          decision
         });
-
-        setLoading(false);
-        showAlert(res.chatMessage || res.message, "success");
-        await loadAdminPanel();
+        showAlert(res.message || "อัปเดตสถานะสำเร็จ", "ok");
+        await loadAdminDashboard();
+        await loadMe(true);
       } catch (err) {
-        setLoading(false);
-        showAlert(err.message, "error");
+        showAlert(err.message || String(err), "err");
       }
     }
 
-    window.addEventListener("DOMContentLoaded", initLiff);
+    function switchTab(tab) {
+      ["att", "leave", "admin"].forEach(t => {
+        document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+        document.getElementById("tabBtn" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
+      });
+      if (tab === "admin") loadAdminDashboard();
+    }
+
+    (async function boot() {
+      startClock();
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById("startDate").value = today;
+      document.getElementById("endDate").value = today;
+      detectGps();
+      await initLiffAuth();
+      await loadMe(false);
+    })();
   </script>
 </body>
 </html>
