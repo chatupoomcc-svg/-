@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบลงเวลาและเอกสารออนไลน์ V3</title>
+  <title>ระบบลงเวลาและเอกสารออนไลน์ V4</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
@@ -109,7 +109,7 @@
 </head>
 <body>
   <div class="hero">
-    <div class="hero-sub" id="appTitleText">ระบบลงเวลาและเอกสารออนไลน์ V3</div>
+    <div class="hero-sub" id="appTitleText">ระบบลงเวลาและเอกสารออนไลน์ V4</div>
     <div class="hero-title" id="greetingText">สวัสดีครับ</div>
     <div class="clock-bar">
       <span>เวลาปัจจุบัน</span>
@@ -368,7 +368,7 @@
     }
 
     async function loadMe(forceRefresh = false) {
-      const cacheKey = "HR_V3_ME_" + state.lineUserId;
+      const cacheKey = "HR_V4_ME_" + state.lineUserId;
       if (!forceRefresh) {
         const raw = sessionStorage.getItem(cacheKey);
         if (raw) {
